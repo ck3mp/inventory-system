@@ -33,7 +33,7 @@ id                                          # your uid and gid
 ```
 
 Set `user:` in `docker-compose.yml` to the uid and gid that `id` printed. The file says
-`1026:100`, the first user account on a Synology NAS. Then:
+`1026:100`, which suits a [Synology NAS](#synology-nas). Then:
 
 ```sh
 docker compose up -d
@@ -72,8 +72,10 @@ runs as an unprivileged user, and has a `HEALTHCHECK` that asks the app's `/api/
   renames it over `drawer.json`, which a single-file mount doesn't allow.
 - **If the log says `file logging off: cannot write to /data/logs`,** the app can't write
   to `data/`. `docker exec inventory-system id` shows who it runs as, and `ls -lnd data`
-  who owns the folder; they should match. `sudo chown -R 1026:100 data` (with your own
-  uid and gid) fixes the folder.
+  who owns the folder and whether the owner can write (`drwx…`). Give the folder to that
+  account and let it write with `sudo chown -R <uid>:<gid> data && sudo chmod -R u+w data`,
+  then `docker restart inventory-system`. On a Synology, see
+  [Synology NAS](#synology-nas).
 - **Editing over SMB.** Claude chats edit `drawer.json` with the command-line tools over a
   network share (see [Editing from a Claude chat](#editing-from-a-claude-chat)). The app
   reads the file on every request, so changes show on the next page load.
@@ -86,6 +88,37 @@ runs as an unprivileged user, and has a `HEALTHCHECK` that asks the app's `/api/
 
 There are no logins yet: keep the app on your home network. HTTPS comes with a reverse
 proxy later.
+
+## Synology NAS
+
+Notes from running the app under Container Manager on a Synology NAS. Nothing else in
+this README is specific to Synology.
+
+- **Where it goes.** Container Manager creates a `docker` shared folder; the deployment
+  lives in `/volume1/docker/inventory-system`, with the drawer in its `data/` folder.
+  Mount the share on the Mac (`smb://<nas>.local/docker`) and the drawer is at
+  `/Volumes/docker/inventory-system/data/drawer.json`, the path Claude chats set
+  `DRAWER_FILE` to.
+- **The account.** The first user account on a Synology has uid 1026 and is in the
+  `users` group (gid 100), which is what `user:` in `docker-compose.yml` says. Check
+  yours with `id` over SSH.
+- **Root over SSH.** `docker` and `synoacltool` need root: run them after `sudo -i`.
+- **A folder made over SMB (from Finder, say) can be unwritable by the container.** It
+  inherits the share's Windows-style permissions, which give write access to the
+  administrators group, and its ordinary Unix mode can end up with no write for its
+  owner: `ls -ldn data` shows `dr-xr-xr-x+`. SMB goes by the share permissions, so you
+  can still copy files in from the Mac. The container goes by the Unix mode, so the app
+  can't write: the log starts with `file logging off: cannot write to /data/logs: [Errno
+  13] Permission denied`. Owning the folder isn't enough, and nor is adding a write entry
+  for your account with `synoacltool -add`. The owner's write bit fixes it:
+
+  ```sh
+  cd /volume1/docker/inventory-system
+  chmod -R u+w data
+  ls -ldn data                                # the owner can now write: drwx…
+  docker exec inventory-system sh -c 'touch /data/.probe && rm /data/.probe && echo writable'
+  docker restart inventory-system             # file logging starts at start-up
+  ```
 
 ## Configuration
 
@@ -122,7 +155,8 @@ To try everything without a drawer of your own, use the made-up sample:
 ## Editing from a Claude chat
 
 `inventory.layout` uses only the Python standard library, so the tools run from a plain
-checkout with nothing installed. With the NAS's `docker` share mounted on the Mac:
+checkout with nothing installed. With the NAS's data folder mounted on the Mac (this
+path is the `docker` share on a [Synology NAS](#synology-nas)):
 
 ```sh
 export DRAWER_FILE=/Volumes/docker/inventory-system/data/drawer.json
