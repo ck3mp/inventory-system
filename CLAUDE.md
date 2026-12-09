@@ -14,6 +14,8 @@ what to build, the decisions behind it and the phase plan.
 - `docs/LAYOUT_RULES.md`: coordinates, stacking rules, placement scoring and codes.
 - `docs/reference/print/*.png`: how the maps and print pages should look. These are local
   only (they show the real drawer, so git ignores them); a fresh clone doesn't have them.
+- README, "Synology NAS": the NAS is a Synology, and folder permissions there need care.
+  Keep Synology-specific notes in that section, not in the general ones.
 
 ## The drawer file is data
 The repo is public, and the live `drawer.json` never goes into it:

@@ -16,8 +16,9 @@ services:
     restart: unless-stopped
 
     # Your NAS account's uid:gid; run `id` on the NAS to see them. 1026:100
-    # is the first user account on a Synology NAS. After changing this,
-    # recreate the container (docker compose up -d); a restart keeps the old user.
+    # suits a Synology NAS (see "Synology NAS" in the README). After changing
+    # this, recreate the container (docker compose up -d); a restart keeps the
+    # old user.
     user: "1026:100"
 
     ports:
