@@ -1,0 +1,32 @@
+# Deployment with the published image (no build step).
+#
+#   docker compose pull && docker compose up -d
+#   docker compose logs -f
+#
+# Put this file in a directory with a data/ subdirectory holding drawer.json.
+# data/ must be writable by uid 1000 (chown -R 1000:1000 data), and
+# drawer.json readable by whoever edits it over SMB (chmod 644). The app
+# also writes its daily logs to data/logs.
+# Then open http://<nas>:8420 in a browser.
+
+services:
+  inventory:
+    image: ghcr.io/ck3mp/inventory-system:latest
+    container_name: inventory-system
+    restart: unless-stopped
+
+    ports:
+      - "8420:8000"
+
+    volumes:
+      # The folder, never the single file: saving renames a new file over
+      # drawer.json, which a single-file bind mount doesn't allow.
+      - ./data:/data
+
+    environment:
+      # Host names the app answers to, comma-separated, e.g.
+      # "nas.local,192.168.1.10". Blank = any. localhost always works.
+      ALLOWED_HOSTS: ""
+      TZ: "Europe/London"             # your zone; used for log timestamps
+      LOG_LEVEL: "INFO"               # DEBUG adds one line per request
+      LOG_RETENTION_DAYS: "28"        # daily log files kept in ./data/logs

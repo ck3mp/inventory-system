@@ -1,7 +1,8 @@
 # CLAUDE.md
 
-Checks: `uv run pytest -q`, `uv run ruff check .`, `uv run ruff format --check .`,
-`uv run mypy`. The frontend's checks join these once `frontend/` exists.
+Checks: `uv lock --check`, `uv run pytest -q`, `uv run ruff check .`,
+`uv run ruff format --check .`, `uv run mypy`, and `npm run check` in `frontend/` (lint,
+type check, tests and build).
 
 Inventory system for a stacked Gridfinity drawer: a web app being built in this repo and
 deployed with Docker to the owner's NAS. The layout rules are done. `docs/SPEC.md` has
@@ -40,6 +41,12 @@ uv run python -m inventory.layout.edit move X4 --slide-under E5
 uv run python -m inventory.layout.edit renumber
 uv run python -m tools.claude.render_canvas /tmp/print --plain   # old print pages, until F9 ships
 uv run pytest
+
+uv run inventory serve --reload                            # backend on http://127.0.0.1:8000
+cd frontend && npm run dev                                 # frontend on :5173, proxies /api
+uv run inventory validate                                  # the tools, with the app's settings
+uv run inventory --env-file .env serve                     # settings from .env (see .env.example)
+docker compose -f docker-compose.dev.yml up -d --build     # the image, on http://localhost:8420
 ```
 Add `DRAWER_FILE=tests/fixtures/sample-drawer.json` to try them on the sample drawer.
 
@@ -66,13 +73,17 @@ it that way. So `inventory/__init__.py` must stay standard-library only as well.
 ## Layout of the repo
 ```
 inventory/layout/           model, validate, suggest, edit (CLI and library), stdlib only
+inventory/api/              FastAPI app (app.py) and the drawer file reader (drawer.py)
+inventory/cli.py            the `inventory` command: serve, healthcheck, the layout tools
+inventory/config.py         settings from environment variables
+frontend/                   React, TypeScript and Vite; Node pinned in .nvmrc
 schema/drawer.schema.json   JSON Schema for drawer.json
 tests/                      pytest; fixtures/sample-drawer.json is made-up data
 tools/claude/               old Claude-chat helpers (claude.ai sheet, print canvas); delete with F9
 docs/                       spec, layout rules; reference/print/ is local only
+Dockerfile                  frontend build, uv builder, slim runtime as uid 1000
+.github/                    publish workflow (CI and GHCR) and Dependabot
 ```
-The backend joins `inventory/` (as `inventory/api/`, with `inventory/cli.py`), and the
-frontend goes in `frontend/`.
 
 ## Versioning and releases
 
@@ -104,5 +115,3 @@ through a branch and a pull request.
    CI checks that the tag equals `uv version --short` and publishes the image to
    `ghcr.io/ck3mp/inventory-system` as `:X.Y.Z`, `:X.Y` and `:latest`. Confirm with
    `gh run list`.
-
-CI and image publishing arrive in phase 2. Until then there are no tags or releases.

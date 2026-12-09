@@ -12,10 +12,85 @@ size, how often it's used and exactly where it sits (column, row and level). It 
 that the layout obeys the stacking rules, suggests good homes for new bins, and tells you
 what to lift to reach any bin.
 
-**Status:** the drawer rules and command-line tools are done. A self-hosted web app is
-being built on top of them: a drawer map, search that tells you what to lift, adding and
-moving bins with suggestions, a printable pack, and a design that works on an iPhone. It
-will run in Docker on a home NAS. See [docs/SPEC.md](docs/SPEC.md) for the plan.
+**Status:** the drawer rules and command-line tools are done, and the web app runs in
+Docker. For now its page shows whether the drawer file is valid and a few totals. Still
+to come: a drawer map, search that tells you what to lift, adding and moving bins with
+suggestions, a printable pack, and a design that works on an iPhone. See
+[docs/SPEC.md](docs/SPEC.md) for the plan.
+
+## Quick start
+
+You need Docker on a machine on your home network (a NAS, a home server) and your
+`drawer.json` (see [The drawer file](#the-drawer-file)). Then:
+
+```sh
+mkdir -p inventory-system/data
+cd inventory-system
+cp /path/to/drawer.json data/
+chown -R 1000:1000 data
+chmod 644 data/drawer.json
+curl -fsSLO https://raw.githubusercontent.com/ck3mp/inventory-system/main/docker-compose.yml
+docker compose up -d
+docker compose logs -f
+```
+
+The log should show the file being found and checked:
+
+```
+INFO    main      logging to /data/logs, one file per day, keeping 28 days
+INFO    main      inventory-system 0.1.0
+INFO    main      drawer file /data/drawer.json: ok, 36 bins, 0 errors, 1 warning
+INFO    main      frontend: /app/static
+INFO    main      listening on http://0.0.0.0:8000
+```
+
+Open `http://<host>:8420` in a browser. Upgrade later with
+`docker compose pull && docker compose up -d`.
+
+## Running it with Docker
+
+Every push to `main` builds a multi-arch image (amd64 and arm64) and publishes it to
+GitHub Container Registry as `ghcr.io/ck3mp/inventory-system:latest`; version tags
+publish `:x.y.z` and `:x.y` as well (see
+[.github/workflows/publish.yml](.github/workflows/publish.yml)). The image holds no data,
+runs as an unprivileged user (uid 1000), and has a `HEALTHCHECK` that asks the app's
+`/api/health`.
+
+- **The data folder.** [docker-compose.yml](docker-compose.yml) mounts `./data` as
+  `/data`. It holds `drawer.json` and the daily logs (`data/logs`), and must be writable
+  by uid 1000. Mount the folder, never the file on its own: saving writes a new file and
+  renames it over `drawer.json`, which a single-file mount doesn't allow.
+- **Editing over SMB.** Claude chats edit `drawer.json` with the command-line tools over a
+  network share (see [Editing from a Claude chat](#editing-from-a-claude-chat)). The
+  account you use over SMB needs write access to the file as well as uid 1000: a group
+  they share, or the NAS's folder permissions, does it.
+- **Port.** The app listens on 8000 inside the container, published as 8420.
+- **Host names.** Set `ALLOWED_HOSTS` to the names you reach the app by (for example
+  `nas.local,192.168.1.10`) to block DNS-rebinding attacks from other websites. Blank
+  allows any. `localhost` always works, so the health check does too.
+- **The tools in the container.** `docker compose exec inventory inventory validate`
+  checks the live file; `suggest` and `edit` work the same way.
+
+There are no logins yet: keep the app on your home network. HTTPS comes with a reverse
+proxy later.
+
+## Configuration
+
+All settings are environment variables. Blank means "use the default". The compose file
+sets the ones you're likely to change; the image sets the paths.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `ALLOWED_HOSTS` | any | Host names the app answers to, comma-separated |
+| `TZ` | UTC | Time zone for log timestamps and file names |
+| `LOG_LEVEL` | INFO | DEBUG, INFO, WARNING or ERROR. DEBUG adds one line per request |
+| `LOG_RETENTION_DAYS` | 28 | Daily log files kept, today included (minimum 1) |
+| `LOG_DIR` | `DATA_DIR`/logs | Daily log files, `inventory-YYYY-MM-DD.log`; none without `DATA_DIR` |
+| `DATA_DIR` | /data (image) | Folder holding `drawer.json` and the logs |
+| `DRAWER_FILE` | `DATA_DIR`/drawer.json | The drawer file; overrides `DATA_DIR` |
+| `STATIC_DIR` | /app/static (image) | The built frontend; from source, `frontend/dist` if built |
+| `HOST` | 0.0.0.0 (image) | Address to listen on; 127.0.0.1 from source |
+| `PORT` | 8000 | Port to listen on |
 
 ## The drawer file
 
@@ -31,19 +106,18 @@ repository. The tools look for it in this order:
 To try everything without a drawer of your own, use the made-up sample:
 `DRAWER_FILE=tests/fixtures/sample-drawer.json`.
 
-## Quick start
+## Editing from a Claude chat
 
-The project is managed with [uv](https://docs.astral.sh/uv/):
+`inventory.layout` uses only the Python standard library, so the tools run from a plain
+checkout with nothing installed. With the NAS's data folder mounted on the Mac:
 
 ```sh
-uv sync                                      # dev environment in .venv
-export DRAWER_FILE=tests/fixtures/sample-drawer.json
-uv run python -m inventory.layout.validate
-uv run pytest
+DRAWER_FILE=/Volumes/inventory/drawer.json python3 -m inventory.layout.validate
+DRAWER_FILE=/Volumes/inventory/drawer.json python3 -m inventory.layout.suggest --size 2x2x1 --usage 2 --category U
 ```
 
-`inventory.layout` uses only the Python standard library, so the tools also run from a
-plain checkout with nothing installed: `python3 -m inventory.layout.validate`.
+The app reads the file on every request, so a change made this way shows on the next
+page load.
 
 ## Finding a home for a new bin
 
@@ -63,21 +137,57 @@ details.
 Columns run left to right, rows run back from the front, and levels run up from the
 drawer floor, all starting at 1. The front of the drawer is at the bottom of every map.
 
+## Running from source
+
+The backend is managed with [uv](https://docs.astral.sh/uv/) and the frontend with npm
+(Node version in `frontend/.nvmrc`). Run the two dev servers side by side:
+
+```sh
+uv sync
+export DRAWER_FILE=tests/fixtures/sample-drawer.json
+uv run inventory serve --reload             # backend on http://127.0.0.1:8000
+
+cd frontend && npm ci && npm run dev        # frontend on http://localhost:5173
+```
+
+Vite proxies `/api` to the backend; set `INVENTORY_BACKEND` to point it elsewhere. Once
+`npm run build` has filled `frontend/dist`, the backend serves the built frontend too.
+
+For settings in a file, `cp .env.example .env`, fill it in, and run
+`uv run inventory --env-file .env serve`. Variables already exported win over the file.
+
+To build and run the image locally, with `.env` and a data folder of your choice:
+
+```sh
+HOST_DATA_DIR=./data docker compose -f docker-compose.dev.yml up -d --build
+```
+
 ## Development
 
 ```sh
 uv sync
+uv lock --check
 uv run pytest
 uv run ruff check .
 uv run ruff format --check .
 uv run mypy
+cd frontend && npm run check                # lint, type check, tests and build
 ```
+
+CI runs the same checks on `main` and on version tags, on the Python version in
+`.python-version` and the Node version in `frontend/.nvmrc`, then builds and publishes
+the image. It doesn't run on pull requests, so run the checks before opening one.
 
 Tests use small hand-built drawers and the made-up sample drawer; nothing in the test
 suite reads a real `drawer.json`. Notable changes are recorded in
 [CHANGELOG.md](CHANGELOG.md). Add an entry under *Unreleased* with each change, and move
-it under a version heading when tagging. The version lives only in `pyproject.toml`. The
-release steps are in [CLAUDE.md](CLAUDE.md).
+it under a version heading when tagging. The version lives only in `pyproject.toml`; the
+app reads it at runtime. The release steps are in [CLAUDE.md](CLAUDE.md), and CI refuses
+a `v*` tag that doesn't match `pyproject.toml`.
+
+Dependencies are locked in `uv.lock` and `frontend/package-lock.json`; the Dockerfile
+installs from both. Dependabot proposes weekly updates for them, the SHA-pinned GitHub
+Actions and the digest-pinned base images.
 
 `main` is protected against deletion and force-pushes; every change goes through a pull
 request.
