@@ -6,6 +6,29 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-09
+
+### Added
+
+- The first piece of the web app: a FastAPI backend in `inventory/api` with
+  `GET /api/health` and `GET /api/drawer` (the document, its issues and a summary, with an
+  ETag and `304` for an unchanged file), and a placeholder page that shows whether the
+  drawer file is valid. A missing, unreadable or broken file is reported, not a crash.
+- The `inventory` command: `serve` (with `--reload` for development), `--healthcheck`,
+  `--version`, and `validate`, `suggest` and `edit` using the app's settings. Settings
+  are environment variables, listed in `.env.example`, and can be read with `--env-file`.
+- Daily log files, `inventory-YYYY-MM-DD.log`, in `DATA_DIR/logs`, kept for
+  `LOG_RETENTION_DAYS` (28).
+- The frontend project in `frontend/`: React, TypeScript and Vite, checked with oxlint,
+  `tsc` and Vitest. Node is pinned in `frontend/.nvmrc`.
+- A Docker image for amd64 and arm64: the frontend built once, the locked Python
+  dependencies, running as uid 1000 with a `/data` volume and a health check.
+  `docker-compose.yml` runs the published image on port 8420; `docker-compose.dev.yml`
+  builds it locally.
+- CI on GitHub Actions: on `main` and `v*` tags it runs the checks and publishes the image
+  to `ghcr.io/ck3mp/inventory-system`. Dependabot proposes weekly updates for uv, npm,
+  the actions and the base images.
+
 ### Changed
 
 - The project is managed with uv: `pyproject.toml`, `uv.lock`, and Python 3.12 pinned in
@@ -24,4 +47,5 @@ All notable changes to this project are recorded here. The format follows
   the design and iPhone requirements, testing and the phase plan. `CLAUDE.md` and
   `README.md` were rewritten to match.
 
-[Unreleased]: https://github.com/ck3mp/inventory-system/commits/main
+[Unreleased]: https://github.com/ck3mp/inventory-system/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/ck3mp/inventory-system/releases/tag/v0.1.0

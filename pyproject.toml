@@ -6,9 +6,16 @@ readme = "README.md"
 license = "MIT"
 requires-python = ">=3.12"
 authors = [{ name = "ck3mp" }]
-# inventory.layout is standard library only, so Claude chats can run it from a
-# plain checkout. The web app's dependencies arrive with the backend.
-dependencies = []
+# Only the web app (inventory.api, inventory.cli) uses these. inventory.layout
+# stays standard library only, so Claude chats can run it from a plain checkout.
+dependencies = [
+    "fastapi>=0.166.0",
+    # Plain uvicorn: no uvloop/httptools needed for one user on a home network.
+    "uvicorn>=0.56.0",
+]
+
+[project.scripts]
+inventory = "inventory.cli:main"
 
 [dependency-groups]
 dev = [
@@ -17,6 +24,8 @@ dev = [
     "mypy>=1.11",
     # tests/test_schema.py checks fixtures against schema/drawer.schema.json.
     "jsonschema>=4",
+    # FastAPI's TestClient (Starlette deprecated plain httpx for it).
+    "httpx2>=2.18.1",
 ]
 
 [build-system]

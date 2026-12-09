@@ -67,8 +67,10 @@ iPhone: web first, but the phone must work properly.
 - FastAPI and uvicorn, **one worker only**: the drawer is held in memory with a write lock
   and live-update subscribers.
 - Pydantic request models; `jsonschema` for the schema check; ruff, mypy and pytest.
-- The command line, `inventory` (`serve`, `validate`, `suggest`, `edit`, `--healthcheck`),
-  arrives with the backend. Until then the tools run as `python -m inventory.layout.<tool>`.
+- The command line, `inventory` (`serve [--reload]`, `validate`, `suggest`, `edit`,
+  `--healthcheck`, `--version`), reads the same settings as the app, so `inventory
+  validate` in the container checks the live file. `python -m inventory.layout.<tool>`
+  keeps working from a plain checkout, for Claude chats.
 
 **Frontend**
 - React, TypeScript and Vite, with npm and a lock file. Node is pinned in
@@ -115,9 +117,10 @@ Exactly as smartthings-pushover, except where marked.
   - `.env.example` lists every setting.
 - **CI:** `.github/workflows/publish.yml` runs for `main`, `v*` tags and manual runs only,
   never for PRs.
-  - The test job runs `uv lock --check`, checks that a tag matches the version, then ruff,
-    mypy and pytest. It also runs the frontend's lint, type check, tests and build
-    *(new)*.
+  - The test job runs `uv lock --check`, checks that a tag matches the version, then ruff
+    (lint and format), mypy and pytest.
+  - A frontend job runs `npm ci`, then the frontend's lint, type check, tests and build
+    *(new)*. The publish job waits for both.
   - The publish job builds amd64 and arm64 images and pushes them to GHCR, tagged
     `latest`, `sha-…`, `X.Y.Z` and `X.Y`.
   - Actions are pinned by commit hash.
@@ -130,21 +133,23 @@ Exactly as smartthings-pushover, except where marked.
 
 ## Operations
 
-Settings are environment variables, read by `Config.from_env()`, with `--env-file`
-support as in smartthings-pushover.
+Settings are environment variables, read by `Config.from_env()` (`inventory/config.py`),
+with `--env-file` support as in smartthings-pushover. Blank means the default.
 
 | Variable | Default | Meaning |
 |---|---|---|
 | `DATA_DIR` | `/data` in the image | Folder holding the drawer, backups and logs |
 | `DRAWER_FILE` | `DATA_DIR/drawer.json` | The live drawer file; also read by the command line |
-| `BACKUP_DIR` | `DATA_DIR/backups` | Dated backups |
-| `BACKUP_RETENTION_DAYS` | 365 | Backups older than this are deleted |
+| `BACKUP_DIR` | `DATA_DIR/backups` | Dated backups *(phase 4)* |
+| `BACKUP_RETENTION_DAYS` | 365 | Backups older than this are deleted *(phase 4)* |
 | `LOG_DIR` | `DATA_DIR/logs` | Daily log files, `inventory-YYYY-MM-DD.log` |
 | `LOG_RETENTION_DAYS` | 28 | Daily log files kept |
 | `LOG_LEVEL` | INFO | DEBUG, INFO, WARNING or ERROR |
+| `STATIC_DIR` | `/app/static` in the image | The built frontend; outside the image, `frontend/dist` if built |
+| `HOST` | `0.0.0.0` in the image | Address to listen on; `127.0.0.1` outside the image |
 | `PORT` | 8000 | Port inside the container (published as 8420) |
-| `WATCH_INTERVAL_S` | 1 | How often the file is checked for outside edits |
-| `ALLOWED_HOSTS` | `*` | Host names the app answers to, e.g. `nas.local,192.168.1.10` |
+| `WATCH_INTERVAL_S` | 1 | How often the file is checked for outside edits *(phase 4)* |
+| `ALLOWED_HOSTS` | `*` | Host names the app answers to, e.g. `nas.local,192.168.1.10`; `localhost` always works |
 | `TZ` | UTC | Time zone for log times, backup names and `updated` |
 
 - **Watching the file:** the backend checks the file's size and time every
@@ -315,7 +320,13 @@ All endpoints are JSON. Writes need `Content-Type: application/json` and
 
 Errors: `409` when the ETag is stale; `422` with the issue list when a change would break
 the schema or the rules; `423` with the issue list while the file on disk is invalid
-(read-only mode).
+(read-only mode); `503` with the file's status from `GET /api/drawer` when the file is
+missing, unreadable or not JSON.
+
+The OpenAPI description is at `/api/openapi.json`, with interactive docs at `/api/docs`.
+Phase 2 serves `/api/health` and `/api/drawer`, the latter with the document, the issues
+and a summary (bins, placed, free cells, volume) but not yet the derived data. Both read
+the file on every request.
 
 Endpoints are thin wrappers over library functions in `inventory/layout/` (a new
 `ops.py` for edits, `derive.py` for derived data). The command line uses the same
@@ -342,8 +353,8 @@ Each phase is a branch and a PR. CI doesn't run on PRs, so the local checks are 
 | # | Phase | Contents |
 |---|---|---|
 | 0 | Import | Done: the repo as the chat produced it, minus the data, renders and owner's name; public repo with the ruleset |
-| 1 | Tooling | Done in this PR: uv project, `inventory` package, lint cleanup, sample fixture, `DRAWER_FILE`, docs |
-| 2 | Pipeline | Minimal API (`/api/health`, `/api/drawer`) and placeholder page, Dockerfile, compose files, CI, Dependabot. Deploy to the NAS and switch the live file over. Release 0.1.0 |
+| 1 | Tooling | Done: uv project, `inventory` package, lint cleanup, sample fixture, `DRAWER_FILE`, docs |
+| 2 | Pipeline | This PR: minimal API (`/api/health`, `/api/drawer`) and placeholder page, `inventory` command line, Dockerfile, compose files, CI, Dependabot, release 0.1.0. Then: deploy to the NAS and switch the live file over |
 | 3 | Rules library | `ops.py`, `derive.py` and the fixes listed below, each with tests |
 | 4 | API | File store, watcher, live updates, ETags, backups, change log, every endpoint, API tests |
 | 5 | Design and shell | Mock-up approved, design tokens, desktop and iPhone layouts, manifest and icons, dark mode |

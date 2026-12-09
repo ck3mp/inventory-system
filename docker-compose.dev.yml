@@ -1,0 +1,15 @@
+services:
+  inventory:
+    build: .
+    image: inventory-system:latest
+    container_name: inventory-system
+    restart: unless-stopped
+    ports:
+      - "8420:8000"
+    volumes:
+      # A folder holding drawer.json (git-ignored). Must be writable by uid 1000.
+      # HOST_DATA_DIR, not DATA_DIR: DATA_DIR is the app's own setting (/data
+      # inside the container) and may be in .env.
+      - ${HOST_DATA_DIR:-./data}:/data
+    env_file:
+      - .env

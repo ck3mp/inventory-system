@@ -1,0 +1,95 @@
+import { useEffect, useState } from 'react'
+import { getHealth, type DrawerState, type Health } from './api'
+import './App.css'
+
+// A placeholder that proves the deployment end to end: the server is up, it can
+// read the drawer file, and the frontend is served. The real screens replace it.
+
+const STATE_TITLE: Record<DrawerState, string> = {
+  ok: 'Drawer file loaded',
+  invalid: 'Drawer file has errors',
+  missing: 'No drawer file yet',
+  unreadable: "Drawer file can't be read",
+}
+
+function plural(n: number, word: string) {
+  return `${n} ${word}${n === 1 ? '' : 's'}`
+}
+
+export default function App() {
+  const [health, setHealth] = useState<Health | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    const controller = new AbortController()
+    getHealth(controller.signal)
+      .then(setHealth)
+      .catch((e: unknown) => {
+        if (!controller.signal.aborted) setError(e instanceof Error ? e.message : String(e))
+      })
+    return () => controller.abort()
+  }, [])
+
+  const drawer = health?.drawer
+  const summary = drawer?.summary
+
+  return (
+    <main className="page">
+      <header>
+        <h1>Inventory</h1>
+        <p className="lede">Where everything is in the Gridfinity drawer, and what to lift to get it.</p>
+      </header>
+
+      <section className={`card state-${drawer?.state ?? (error ? 'error' : 'loading')}`} aria-live="polite">
+        {error && (
+          <>
+            <h2>Can't reach the server</h2>
+            <p>{error}</p>
+          </>
+        )}
+        {!error && !drawer && <h2>Checking the drawer…</h2>}
+        {drawer && (
+          <>
+            <h2>{STATE_TITLE[drawer.state]}</h2>
+            {summary && (
+              <dl className="stats">
+                <div>
+                  <dt>Bins</dt>
+                  <dd>{summary.bins}</dd>
+                </div>
+                <div>
+                  <dt>Free squares</dt>
+                  <dd>{summary.free_cells}</dd>
+                </div>
+                <div>
+                  <dt>Space used</dt>
+                  <dd>
+                    {summary.volume_used}/{summary.volume_total}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Grid</dt>
+                  <dd>
+                    {summary.grid.cols} × {summary.grid.rows} × {summary.grid.levels}
+                  </dd>
+                </div>
+              </dl>
+            )}
+            {drawer.state === 'ok' && summary && summary.unplaced > 0 && (
+              <p>{plural(summary.unplaced, 'bin')} with no home yet.</p>
+            )}
+            {drawer.state === 'invalid' && (
+              <p>
+                {plural(drawer.errors, 'error')} found. The app stays read-only until they're fixed.
+              </p>
+            )}
+            {drawer.detail && <p className="detail">{drawer.detail}</p>}
+            <p className="path">{drawer.path}</p>
+          </>
+        )}
+      </section>
+
+      <footer>{health ? `Version ${health.version}` : ' '}</footer>
+    </main>
+  )
+}
