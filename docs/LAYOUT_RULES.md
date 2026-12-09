@@ -1,7 +1,7 @@
 # Layout rules
 
 How the drawer is described, what makes a layout valid, and how bins are placed.
-`tools/layout/validate.py` and `tools/layout/suggest.py` are the reference implementation.
+`inventory/layout/validate.py` and `inventory/layout/suggest.py` are the reference implementation.
 The web app must follow these rules exactly and should call that code rather than copy it.
 
 ## The drawer
@@ -100,7 +100,7 @@ tool that writes a new `drawer.json` for review. Never apply its output automati
   `P` 3D printing, `E` electronics and soldering, `N` networking, `M` mains and chargers,
   `T` tools and fixings, `X` misc, `Z` empty spares.
 - New bins take the next free number in their category.
-- `renumber` (in `tools/layout/edit.py`) numbers each category front to back: by row,
+- `renumber` (in `inventory/layout/edit.py`) numbers each category front to back: by row,
   then column, then level. Bins with no home come last. A bin's old code is added to
   `previous_codes` so printed labels can still be matched up.
 
@@ -114,4 +114,6 @@ The print pack is a set of A4 landscape pages (1123 × 794 px at 96 dpi):
 4. Level maps 1–4: bins starting on that level drawn solid, taller bins coming up from
    below drawn hatched with a dashed outline
 
-Reference renders are in `docs/reference/print/`.
+Reference renders are in `docs/reference/print/`. They show the real drawer, so they are kept
+locally and git ignores them; a fresh clone doesn't have them. Once the app's print pack
+exists, renders of the made-up sample drawer replace them in the repo.

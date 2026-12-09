@@ -1,9 +1,11 @@
 """Suggest good homes for a new bin, or for moving an existing one.
 
 Usage:
-    python -m tools.layout.suggest --size 2x2x1 --usage 2 --category U
-    python -m tools.layout.suggest --move X4
-    python -m tools.layout.suggest --size 4x2x1 --usage 4 --category X --top 3 --json
+    python -m inventory.layout.suggest --size 2x2x1 --usage 2 --category U
+    python -m inventory.layout.suggest --move X4
+    python -m inventory.layout.suggest --size 4x2x1 --usage 4 --category X --top 3 --json
+
+It reads --file, else DRAWER_FILE, else data/drawer.json in the checkout.
 
 Every suggestion obeys the stacking rules in docs/LAYOUT_RULES.md. Two kinds of spot are
 considered:
@@ -19,6 +21,7 @@ Lower scores are better. The score adds up:
   * apart    0.6 x distance to the nearest bin in the same category (keep groups together)
   * height   0.1 per level up (break ties towards lower, steadier stacks)
 """
+
 from __future__ import annotations
 
 import argparse
@@ -26,18 +29,15 @@ import json
 import sys
 from dataclasses import dataclass, field
 
-try:
-    from . import model
-except ImportError:
-    import model  # type: ignore
+from . import model, validate
 
 EMPTY_WEIGHT = 0.2
 
 
 @dataclass
 class Spot:
-    kind: str                 # "place" or "slide_under"
-    col: int                  # 1-based, as written in drawer.json
+    kind: str  # "place" or "slide_under"
+    col: int  # 1-based, as written in drawer.json
     row: int
     level: int
     rotated: bool
@@ -45,52 +45,81 @@ class Spot:
     d: int
     score: float
     sits_on: list[str] = field(default_factory=list)
-    covers: list[str] = field(default_factory=list)   # visible bins that would be covered
-    lifts: str | None = None                          # slide_under: the bin that goes back on top
+    covers: list[str] = field(default_factory=list)  # visible bins that would be covered
+    lifts: str | None = None  # slide_under: the bin that goes back on top
     parts: dict = field(default_factory=dict)
 
     def describe(self, dr: model.Drawer) -> str:
         cols = model.span(self.col, self.col + self.w - 1)
         rows = model.span(self.row, self.row + self.d - 1)
-        where = f"cols {cols}, rows {rows}, level {self.level}" + (" (turned 90°)" if self.rotated else "")
-        name = lambda c: f"{c} {dr.bins[c]['name']}"
-        if self.kind == "slide_under":
-            return f"{where}: slide it under {name(self.lifts)} (lift {self.lifts} out, drop this in, put {self.lifts} back on top)"
-        base = "on the drawer floor" if self.level == 1 else "on top of " + ", ".join(name(c) for c in self.sits_on)
+        where = f"cols {cols}, rows {rows}, level {self.level}" + (
+            " (turned 90°)" if self.rotated else ""
+        )
+
+        def name(c: str) -> str:
+            return f"{c} {dr.bins[c]['name']}"
+
+        if self.kind == "slide_under" and self.lifts:
+            lift = self.lifts
+            return (
+                f"{where}: slide it under {name(lift)} "
+                f"(lift {lift} out, drop this in, put {lift} back on top)"
+            )
+        base = (
+            "on the drawer floor"
+            if self.level == 1
+            else "on top of " + ", ".join(name(c) for c in self.sits_on)
+        )
         cov = f"; covers {', '.join(self.covers)}" if self.covers else ""
         return f"{where}: {base}{cov}"
 
     def to_dict(self) -> dict:
-        return {"kind": self.kind, "placement": {"col": self.col, "row": self.row, "level": self.level, "rotated": self.rotated},
-                "sits_on": self.sits_on, "covers": self.covers, "lifts": self.lifts, "score": round(self.score, 2),
-                "score_parts": {k: round(v, 2) for k, v in self.parts.items()}}
+        return {
+            "kind": self.kind,
+            "placement": {
+                "col": self.col,
+                "row": self.row,
+                "level": self.level,
+                "rotated": self.rotated,
+            },
+            "sits_on": self.sits_on,
+            "covers": self.covers,
+            "lifts": self.lifts,
+            "score": round(self.score, 2),
+            "score_parts": {k: round(v, 2) for k, v in self.parts.items()},
+        }
 
 
 def parse_size(text: str) -> tuple[int, int, int]:
-    w, d, h = (int(v) for v in text.lower().replace("×", "x").split("x"))
+    # Accept the multiplication sign as well as a plain x.
+    w, d, h = (int(v) for v in text.lower().replace("\u00d7", "x").split("x"))
     return w, d, h
 
 
-def suggest(data: dict, size: tuple[int, int, int], usage: int | None, category: str | None,
-            move: str | None = None, top: int = 5, drawer_id: str | None = None) -> list[Spot]:
-    try:
-        from . import validate
-    except ImportError:
-        import validate  # type: ignore
+def suggest(
+    data: dict,
+    size: tuple[int, int, int],
+    usage: int | None,
+    category: str | None,
+    move: str | None = None,
+    top: int = 5,
+    drawer_id: str | None = None,
+) -> list[Spot]:
     bad = [i for i in validate.check(data) if i.level == "error"]
     if bad:
         raise ValueError("Fix the drawer data first:\n" + "\n".join(str(i) for i in bad))
     dr = model.Drawer(data, drawer_id)
-    if move:
-        if move in dr.placed and dr.above(move):
-            raise ValueError(f"{move} has {', '.join(dr.above(move))} on top of it. Move those first.")
+    if move and move in dr.placed and dr.above(move):
+        raise ValueError(f"{move} has {', '.join(dr.above(move))} on top of it. Move those first.")
     skip = {move} if move else set()
     occ = dr.occupancy(skip=skip)
-    weights = {t: dr.tiers[t]["weight"] for t in dr.tiers}
+    weights: dict[int, float] = {t: dr.tiers[t]["weight"] for t in dr.tiers}
     w_new = weights.get(usage, EMPTY_WEIGHT) if usage else EMPTY_WEIGHT
     top_view = {cell: c for cell, c in dr.top_view().items() if c not in skip}
     visible = set(top_view.values())
-    same_cat = [p for c, p in dr.placed.items() if c not in skip and dr.bins[c]["category"] == category]
+    same_cat = [
+        p for c, p in dr.placed.items() if c not in skip and dr.bins[c]["category"] == category
+    ]
 
     def wt(c: str) -> float:
         return weights.get(dr.bins[c].get("usage"), EMPTY_WEIGHT)
@@ -108,13 +137,13 @@ def suggest(data: dict, size: tuple[int, int, int], usage: int | None, category:
     spots: list[Spot] = []
 
     # 1. Place on the floor or on top of a stack
-    for (w, d, rot) in shapes:
+    for w, d, rot in shapes:
         for x in range(dr.cols - w + 1):
             for y in range(dr.rows - d + 1):
                 cells = [(i, j) for i in range(x, x + w) for j in range(y, y + d)]
                 # the only possible level is just above the tallest thing under the footprint
                 z = 0
-                for (i, j) in cells:
+                for i, j in cells:
                     for k in range(dr.levels - 1, -1, -1):
                         if (i, j, k) in occ:
                             z = max(z, k + 1)
@@ -124,7 +153,7 @@ def suggest(data: dict, size: tuple[int, int, int], usage: int | None, category:
                 if z > 0:
                     under = set()
                     ok = True
-                    for (i, j) in cells:
+                    for i, j in cells:
                         u = occ.get((i, j, z - 1))
                         if u is None:
                             ok = False
@@ -152,13 +181,28 @@ def suggest(data: dict, size: tuple[int, int, int], usage: int | None, category:
                     "apart": 0.6 * apart(x, y, w, d),
                     "height": 0.1 * z,
                 }
-                spots.append(Spot("place", x + 1, y + 1, z + 1, rot, w, d, sum(parts.values()), sits, covers, None, parts))
+                spots.append(
+                    Spot(
+                        "place",
+                        x + 1,
+                        y + 1,
+                        z + 1,
+                        rot,
+                        w,
+                        d,
+                        sum(parts.values()),
+                        sits,
+                        covers,
+                        None,
+                        parts,
+                    )
+                )
 
     # 2. Slide under a top bin with the same footprint
     for c, p in dr.placed.items():
         if c in skip or dr.above(c):
             continue
-        for (w, d, rot) in shapes:
+        for w, d, rot in shapes:
             if (w, d) != (p.w, p.d) or p.z + H + p.h > dr.levels:
                 continue
             parts = {
@@ -168,16 +212,32 @@ def suggest(data: dict, size: tuple[int, int, int], usage: int | None, category:
                 "apart": 0.6 * apart(p.x, p.y, w, d),
                 "height": 0.1 * p.z,
             }
-            spots.append(Spot("slide_under", p.x + 1, p.y + 1, p.z + 1, rot, w, d, sum(parts.values()),
-                              dr.sits_on(c), [], c, parts))
+            spots.append(
+                Spot(
+                    "slide_under",
+                    p.x + 1,
+                    p.y + 1,
+                    p.z + 1,
+                    rot,
+                    w,
+                    d,
+                    sum(parts.values()),
+                    dr.sits_on(c),
+                    [],
+                    c,
+                    parts,
+                )
+            )
 
     spots.sort(key=lambda s: (s.score, s.row, s.col, s.level))
     return spots[:top]
 
 
 def main(argv: list[str]) -> int:
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--file", default=str(model.DEFAULT_PATH))
+    ap = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    ap.add_argument("--file", help="drawer.json to read (default: DRAWER_FILE, else data/)")
     ap.add_argument("--size", help="width x depth x height in grid units, e.g. 2x2x1")
     ap.add_argument("--usage", type=int, help="1 most used, 2 regular, 3 occasional, 4 rarely")
     ap.add_argument("--category", help="category letter, e.g. U")
@@ -204,7 +264,10 @@ def main(argv: list[str]) -> int:
         print(json.dumps([s.to_dict() for s in spots], indent=2))
     else:
         if not spots:
-            print("No valid spot. The drawer may be full for this size; try another size or move something.")
+            print(
+                "No valid spot. The drawer may be full for this size; "
+                "try another size or move something."
+            )
         for n, s in enumerate(spots, 1):
             print(f"{n}. {s.describe(dr)}  [score {s.score:.1f}]")
     return 0

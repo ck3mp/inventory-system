@@ -22,10 +22,10 @@ import sys
 from pathlib import Path
 
 try:
-    from tools.layout import model
+    from inventory.layout import model
 except ImportError:
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-    from tools.layout import model
+    from inventory.layout import model
 
 HEADER = ["Code", "Name", "Category", "Usage", "What's inside", "Width", "Depth", "Height", "Map columns",
           "Map rows", "Level (1 = floor)", "How to reach it", "Sits on", "Notes", "Previous codes"]
@@ -112,7 +112,7 @@ def top_view_edits(data: dict) -> dict:
 
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--file", default=str(model.DEFAULT_PATH))
+    ap.add_argument("--file", default=str(model.default_path()))
     ap.add_argument("--top-view", action="store_true")
     a = ap.parse_args(argv[1:])
     data = model.load(a.file)

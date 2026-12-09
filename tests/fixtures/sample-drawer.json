@@ -1,0 +1,974 @@
+{
+  "schema_version": 1,
+  "updated": "2026-12-09",
+  "drawers": [
+    {
+      "id": "main",
+      "name": "Sample drawer",
+      "grid": {
+        "cols": 12,
+        "rows": 8,
+        "levels": 4
+      },
+      "notes": "Made-up test data. Cols 1-12 left to right, rows 1-8 from the front, level 1 is the floor."
+    }
+  ],
+  "categories": [
+    {
+      "id": "W",
+      "name": "Wires & cable",
+      "fill": "#ffd9b3",
+      "ink": "#b45309"
+    },
+    {
+      "id": "B",
+      "name": "Batteries",
+      "fill": "#fff0a6",
+      "ink": "#a16207"
+    },
+    {
+      "id": "U",
+      "name": "Data, USB & AV",
+      "fill": "#cfe2ff",
+      "ink": "#1d4ed8"
+    },
+    {
+      "id": "P",
+      "name": "3D printing",
+      "fill": "#e2d5ff",
+      "ink": "#6d28d9"
+    },
+    {
+      "id": "E",
+      "name": "Electronics & soldering",
+      "fill": "#cdefd0",
+      "ink": "#15803d"
+    },
+    {
+      "id": "N",
+      "name": "Networking",
+      "fill": "#c6eeea",
+      "ink": "#0f766e"
+    },
+    {
+      "id": "M",
+      "name": "Mains & chargers",
+      "fill": "#ffd3d3",
+      "ink": "#b91c1c"
+    },
+    {
+      "id": "T",
+      "name": "Tools & fixings",
+      "fill": "#e3e3e3",
+      "ink": "#4b5563"
+    },
+    {
+      "id": "X",
+      "name": "Misc",
+      "fill": "#f9d3ea",
+      "ink": "#a21caf"
+    },
+    {
+      "id": "Z",
+      "name": "Empty (spare)",
+      "fill": "#f4f4f4",
+      "ink": "#9ca3af"
+    }
+  ],
+  "usage_tiers": [
+    {
+      "tier": 1,
+      "name": "Most used",
+      "weight": 10
+    },
+    {
+      "tier": 2,
+      "name": "Regular",
+      "weight": 4
+    },
+    {
+      "tier": 3,
+      "name": "Occasional",
+      "weight": 1.5
+    },
+    {
+      "tier": 4,
+      "name": "Rarely",
+      "weight": 0.5
+    }
+  ],
+  "bins": [
+    {
+      "code": "W1",
+      "name": "Hook-up wire",
+      "short_name": "Hook-up wire",
+      "contents": "Solid-core hook-up wire in six colours",
+      "category": "W",
+      "usage": 1,
+      "size": {
+        "width": 2,
+        "depth": 2,
+        "height": 2
+      },
+      "compartments": null,
+      "keywords": [],
+      "placement": {
+        "drawer": "main",
+        "col": 1,
+        "row": 1,
+        "level": 1,
+        "rotated": false
+      },
+      "notes": "",
+      "previous_codes": []
+    },
+    {
+      "code": "W2",
+      "name": "Heat-shrink tubing",
+      "short_name": "Heat-shrink",
+      "contents": "Heat-shrink tubing in assorted sizes",
+      "category": "W",
+      "usage": 2,
+      "size": {
+        "width": 2,
+        "depth": 3,
+        "height": 1
+      },
+      "compartments": null,
+      "keywords": [],
+      "placement": {
+        "drawer": "main",
+        "col": 11,
+        "row": 3,
+        "level": 1,
+        "rotated": false
+      },
+      "notes": "",
+      "previous_codes": []
+    },
+    {
+      "code": "B1",
+      "name": "AA batteries",
+      "short_name": "AA",
+      "contents": "AA batteries, new and rechargeable",
+      "category": "B",
+      "usage": 1,
+      "size": {
+        "width": 2,
+        "depth": 2,
+        "height": 1
+      },
+      "compartments": null,
+      "keywords": [
+        "Rechargeables"
+      ],
+      "placement": {
+        "drawer": "main",
+        "col": 3,
+        "row": 1,
+        "level": 2,
+        "rotated": false
+      },
+      "notes": "",
+      "previous_codes": []
+    },
+    {
+      "code": "B2",
+      "name": "Coin cells",
+      "short_name": "Coin cells",
+      "contents": "CR2032 and other coin cells",
+      "category": "B",
+      "usage": 2,
+      "size": {
+        "width": 1,
+        "depth": 2,
+        "height": 1
+      },
+      "compartments": null,
+      "keywords": [],
+      "placement": {
+        "drawer": "main",
+        "col": 11,
+        "row": 1,
+        "level": 1,
+        "rotated": false
+      },
+      "notes": "",
+      "previous_codes": []
+    },
+    {
+      "code": "B3",
+      "name": "9V batteries",
+      "short_name": "9V",
+      "contents": "9V batteries",
+      "category": "B",
+      "usage": 3,
+      "size": {
+        "width": 2,
+        "depth": 1,
+        "height": 1
+      },
+      "compartments": null,
+      "keywords": [],
+      "placement": {
+        "drawer": "main",
+        "col": 12,
+        "row": 1,
+        "level": 1,
+        "rotated": true
+      },
+      "notes": "",
+      "previous_codes": []
+    },
+    {
+      "code": "B4",
+      "name": "AAA batteries",
+      "short_name": "AAA",
+      "contents": "AAA batteries",
+      "category": "B",
+      "usage": 2,
+      "size": {
+        "width": 2,
+        "depth": 1,
+        "height": 1
+      },
+      "compartments": null,
+      "keywords": [],
+      "placement": {
+        "drawer": "main",
+        "col": 11,
+        "row": 6,
+        "level": 1,
+        "rotated": false
+      },
+      "notes": "",
+      "previous_codes": []
+    },
+    {
+      "code": "U1",
+      "name": "USB-C cables",
+      "short_name": "USB-C cables",
+      "contents": "Short USB-C to USB-C and USB-A to USB-C cables",
+      "category": "U",
+      "usage": 2,
+      "size": {
+        "width": 2,
+        "depth": 2,
+        "height": 1
+      },
+      "compartments": null,
+      "keywords": [
+        "Type-C"
+      ],
+      "placement": {
+        "drawer": "main",
+        "col": 9,
+        "row": 3,
+        "level": 2,
+        "rotated": false
+      },
+      "notes": "",
+      "previous_codes": []
+    },
+    {
+      "code": "U2",
+      "name": "Memory cards",
+      "short_name": "Memory cards",
+      "contents": "microSD cards and a USB card reader",
+      "category": "U",
+      "usage": 4,
+      "size": {
+        "width": 2,
+        "depth": 2,
+        "height": 1
+      },
+      "compartments": null,
+      "keywords": [],
+      "placement": {
+        "drawer": "main",
+        "col": 9,
+        "row": 5,
+        "level": 1,
+        "rotated": false
+      },
+      "notes": "Due a sort-out",
+      "previous_codes": []
+    },
+    {
+      "code": "U3",
+      "name": "USB sticks",
+      "short_name": "USB sticks",
+      "contents": "USB flash drives",
+      "category": "U",
+      "usage": 1,
+      "size": {
+        "width": 2,
+        "depth": 2,
+        "height": 1
+      },
+      "compartments": null,
+      "keywords": [],
+      "placement": {
+        "drawer": "main",
+        "col": 9,
+        "row": 5,
+        "level": 2,
+        "rotated": false
+      },
+      "notes": "",
+      "previous_codes": [
+        "U4"
+      ]
+    },
+    {
+      "code": "P1",
+      "name": "Print finishing tools",
+      "short_name": "Finishing tools",
+      "contents": "Deburring tool, files and flush cutters",
+      "category": "P",
+      "usage": 2,
+      "size": {
+        "width": 3,
+        "depth": 3,
+        "height": 2
+      },
+      "compartments": null,
+      "keywords": [],
+      "placement": {
+        "drawer": "main",
+        "col": 3,
+        "row": 3,
+        "level": 1,
+        "rotated": false
+      },
+      "notes": "",
+      "previous_codes": []
+    },
+    {
+      "code": "P2",
+      "name": "Nozzles & spares",
+      "short_name": "Nozzles",
+      "contents": "Spare nozzles, PTFE tube and a needle set",
+      "category": "P",
+      "usage": 2,
+      "size": {
+        "width": 3,
+        "depth": 3,
+        "height": 1
+      },
+      "compartments": null,
+      "keywords": [],
+      "placement": {
+        "drawer": "main",
+        "col": 3,
+        "row": 3,
+        "level": 3,
+        "rotated": false
+      },
+      "notes": "",
+      "previous_codes": []
+    },
+    {
+      "code": "E1",
+      "name": "Resistor kit",
+      "short_name": "Resistors",
+      "contents": "Assorted resistors in labelled strips",
+      "category": "E",
+      "usage": 3,
+      "size": {
+        "width": 2,
+        "depth": 2,
+        "height": 1
+      },
+      "compartments": null,
+      "keywords": [],
+      "placement": {
+        "drawer": "main",
+        "col": 5,
+        "row": 1,
+        "level": 1,
+        "rotated": false
+      },
+      "notes": "",
+      "previous_codes": []
+    },
+    {
+      "code": "E2",
+      "name": "Capacitor kit",
+      "short_name": "Capacitors",
+      "contents": "Ceramic and electrolytic capacitors",
+      "category": "E",
+      "usage": 3,
+      "size": {
+        "width": 2,
+        "depth": 2,
+        "height": 1
+      },
+      "compartments": null,
+      "keywords": [],
+      "placement": {
+        "drawer": "main",
+        "col": 7,
+        "row": 1,
+        "level": 1,
+        "rotated": false
+      },
+      "notes": "",
+      "previous_codes": []
+    },
+    {
+      "code": "E3",
+      "name": "Breadboards & jumper wires",
+      "short_name": "Breadboards",
+      "contents": "Half and full-size breadboards with jumper wires",
+      "category": "E",
+      "usage": 1,
+      "size": {
+        "width": 4,
+        "depth": 2,
+        "height": 1
+      },
+      "compartments": null,
+      "keywords": [
+        "Jumper wires",
+        "Dupont leads"
+      ],
+      "placement": {
+        "drawer": "main",
+        "col": 5,
+        "row": 1,
+        "level": 2,
+        "rotated": false
+      },
+      "notes": "",
+      "previous_codes": [
+        "E5"
+      ]
+    },
+    {
+      "code": "E4",
+      "name": "Soldering iron & solder",
+      "short_name": "Soldering iron",
+      "contents": "Soldering iron, stand and solder",
+      "category": "E",
+      "usage": 2,
+      "size": {
+        "width": 3,
+        "depth": 2,
+        "height": 2
+      },
+      "compartments": null,
+      "keywords": [],
+      "placement": {
+        "drawer": "main",
+        "col": 6,
+        "row": 5,
+        "level": 1,
+        "rotated": false
+      },
+      "notes": "",
+      "previous_codes": []
+    },
+    {
+      "code": "E5",
+      "name": "Helping hands",
+      "short_name": "Helping hands",
+      "contents": "Helping hands with magnifier",
+      "category": "E",
+      "usage": 3,
+      "size": {
+        "width": 3,
+        "depth": 2,
+        "height": 2
+      },
+      "compartments": null,
+      "keywords": [],
+      "placement": {
+        "drawer": "main",
+        "col": 6,
+        "row": 7,
+        "level": 2,
+        "rotated": false
+      },
+      "notes": "",
+      "previous_codes": []
+    },
+    {
+      "code": "E6",
+      "name": "Header pins",
+      "short_name": "Header pins",
+      "contents": "Male and female header pins",
+      "category": "E",
+      "usage": 3,
+      "size": {
+        "width": 1,
+        "depth": 1,
+        "height": 1
+      },
+      "compartments": null,
+      "keywords": [],
+      "placement": {
+        "drawer": "main",
+        "col": 12,
+        "row": 8,
+        "level": 1,
+        "rotated": false
+      },
+      "notes": "",
+      "previous_codes": []
+    },
+    {
+      "code": "N1",
+      "name": "Patch cables",
+      "short_name": "Patch cables",
+      "contents": "Short Cat6 patch cables",
+      "category": "N",
+      "usage": 3,
+      "size": {
+        "width": 2,
+        "depth": 2,
+        "height": 1
+      },
+      "compartments": null,
+      "keywords": [],
+      "placement": {
+        "drawer": "main",
+        "col": 6,
+        "row": 3,
+        "level": 1,
+        "rotated": false
+      },
+      "notes": "",
+      "previous_codes": []
+    },
+    {
+      "code": "N2",
+      "name": "RJ45 crimper",
+      "short_name": "Crimper",
+      "contents": "RJ45 crimping tool and stripper",
+      "category": "N",
+      "usage": 2,
+      "size": {
+        "width": 2,
+        "depth": 2,
+        "height": 1
+      },
+      "compartments": null,
+      "keywords": [],
+      "placement": {
+        "drawer": "main",
+        "col": 6,
+        "row": 3,
+        "level": 2,
+        "rotated": false
+      },
+      "notes": "",
+      "previous_codes": []
+    },
+    {
+      "code": "N3",
+      "name": "Network tester",
+      "short_name": "Tester",
+      "contents": "Cable tester and punch-down tool",
+      "category": "N",
+      "usage": 4,
+      "size": {
+        "width": 3,
+        "depth": 2,
+        "height": 1
+      },
+      "compartments": null,
+      "keywords": [],
+      "placement": {
+        "drawer": "main",
+        "col": 6,
+        "row": 7,
+        "level": 1,
+        "rotated": false
+      },
+      "notes": "",
+      "previous_codes": []
+    },
+    {
+      "code": "N4",
+      "name": "RJ45 plugs",
+      "short_name": "RJ45 plugs",
+      "contents": "Pass-through RJ45 plugs and boots",
+      "category": "N",
+      "usage": 3,
+      "size": {
+        "width": 1,
+        "depth": 1,
+        "height": 1
+      },
+      "compartments": null,
+      "keywords": [],
+      "placement": {
+        "drawer": "main",
+        "col": 11,
+        "row": 8,
+        "level": 1,
+        "rotated": false
+      },
+      "notes": "",
+      "previous_codes": []
+    },
+    {
+      "code": "M1",
+      "name": "Fuses & plug tops",
+      "short_name": "Fuses",
+      "contents": "Spare plug-top fuses and rewireable plugs",
+      "category": "M",
+      "usage": 4,
+      "size": {
+        "width": 2,
+        "depth": 4,
+        "height": 1
+      },
+      "compartments": null,
+      "keywords": [],
+      "placement": {
+        "drawer": "main",
+        "col": 9,
+        "row": 1,
+        "level": 1,
+        "rotated": false
+      },
+      "notes": "",
+      "previous_codes": []
+    },
+    {
+      "code": "M2",
+      "name": "Power bricks",
+      "short_name": "Power bricks",
+      "contents": "Laptop and monitor power supplies",
+      "category": "M",
+      "usage": 4,
+      "size": {
+        "width": 2,
+        "depth": 3,
+        "height": 2
+      },
+      "compartments": null,
+      "keywords": [],
+      "placement": {
+        "drawer": "main",
+        "col": 1,
+        "row": 6,
+        "level": 1,
+        "rotated": false
+      },
+      "notes": "",
+      "previous_codes": []
+    },
+    {
+      "code": "M3",
+      "name": "UK plug adapters",
+      "short_name": "Plug adapters",
+      "contents": "Three-way and fused plug adapters",
+      "category": "M",
+      "usage": 4,
+      "size": {
+        "width": 2,
+        "depth": 3,
+        "height": 1
+      },
+      "compartments": null,
+      "keywords": [],
+      "placement": {
+        "drawer": "main",
+        "col": 1,
+        "row": 6,
+        "level": 3,
+        "rotated": false
+      },
+      "notes": "",
+      "previous_codes": []
+    },
+    {
+      "code": "M4",
+      "name": "Travel adapters",
+      "short_name": "Travel adapters",
+      "contents": "Travel adapters for EU and US sockets",
+      "category": "M",
+      "usage": 3,
+      "size": {
+        "width": 2,
+        "depth": 3,
+        "height": 1
+      },
+      "compartments": null,
+      "keywords": [],
+      "placement": {
+        "drawer": "main",
+        "col": 1,
+        "row": 6,
+        "level": 4,
+        "rotated": false
+      },
+      "notes": "",
+      "previous_codes": []
+    },
+    {
+      "code": "T1",
+      "name": "Precision screwdrivers",
+      "short_name": "Screwdrivers",
+      "contents": "Precision screwdriver set with spare bits",
+      "category": "T",
+      "usage": 1,
+      "size": {
+        "width": 2,
+        "depth": 2,
+        "height": 1
+      },
+      "compartments": null,
+      "keywords": [
+        "Torx",
+        "Phillips"
+      ],
+      "placement": {
+        "drawer": "main",
+        "col": 1,
+        "row": 3,
+        "level": 1,
+        "rotated": false
+      },
+      "notes": "",
+      "previous_codes": []
+    },
+    {
+      "code": "T3",
+      "name": "Bolts, nuts & washers",
+      "short_name": "Bolts & nuts",
+      "contents": "M3 to M8 bolts, nuts and washers",
+      "category": "T",
+      "usage": 3,
+      "size": {
+        "width": 3,
+        "depth": 3,
+        "height": 1
+      },
+      "compartments": null,
+      "keywords": [],
+      "placement": {
+        "drawer": "main",
+        "col": 3,
+        "row": 6,
+        "level": 1,
+        "rotated": false
+      },
+      "notes": "",
+      "previous_codes": []
+    },
+    {
+      "code": "T4",
+      "name": "Glue gun",
+      "short_name": "Glue gun",
+      "contents": "Hot glue gun",
+      "category": "T",
+      "usage": 3,
+      "size": {
+        "width": 3,
+        "depth": 3,
+        "height": 2
+      },
+      "compartments": null,
+      "keywords": [],
+      "placement": {
+        "drawer": "main",
+        "col": 3,
+        "row": 6,
+        "level": 2,
+        "rotated": false
+      },
+      "notes": "",
+      "previous_codes": []
+    },
+    {
+      "code": "X1",
+      "name": "Glue sticks",
+      "short_name": "Glue sticks",
+      "contents": "Hot glue sticks",
+      "category": "X",
+      "usage": 3,
+      "size": {
+        "width": 1,
+        "depth": 2,
+        "height": 2
+      },
+      "compartments": null,
+      "keywords": [],
+      "placement": {
+        "drawer": "main",
+        "col": 8,
+        "row": 3,
+        "level": 1,
+        "rotated": false
+      },
+      "notes": "Could share a bin with the glue gun",
+      "previous_codes": []
+    },
+    {
+      "code": "X2",
+      "name": "Cable ties",
+      "short_name": "Cable ties",
+      "contents": "Cable ties and hook-and-loop straps",
+      "category": "X",
+      "usage": 4,
+      "size": {
+        "width": 2,
+        "depth": 2,
+        "height": 1
+      },
+      "compartments": null,
+      "keywords": [],
+      "placement": {
+        "drawer": "main",
+        "col": 9,
+        "row": 7,
+        "level": 1,
+        "rotated": false
+      },
+      "notes": "",
+      "previous_codes": []
+    },
+    {
+      "code": "X3",
+      "name": "Magnets",
+      "short_name": "Magnets",
+      "contents": "Neodymium magnets in assorted sizes",
+      "category": "X",
+      "usage": 4,
+      "size": {
+        "width": 2,
+        "depth": 2,
+        "height": 1
+      },
+      "compartments": null,
+      "keywords": [],
+      "placement": {
+        "drawer": "main",
+        "col": 9,
+        "row": 7,
+        "level": 2,
+        "rotated": false
+      },
+      "notes": "",
+      "previous_codes": []
+    },
+    {
+      "code": "X4",
+      "name": "Rubber feet",
+      "short_name": "Rubber feet",
+      "contents": "Self-adhesive rubber feet",
+      "category": "X",
+      "usage": 4,
+      "size": {
+        "width": 1,
+        "depth": 1,
+        "height": 1
+      },
+      "compartments": null,
+      "keywords": [],
+      "placement": {
+        "drawer": "main",
+        "col": 11,
+        "row": 7,
+        "level": 1,
+        "rotated": false
+      },
+      "notes": "",
+      "previous_codes": []
+    },
+    {
+      "code": "X5",
+      "name": "Cable labels",
+      "short_name": "Labels",
+      "contents": "Self-laminating cable labels",
+      "category": "X",
+      "usage": 3,
+      "size": {
+        "width": 1,
+        "depth": 1,
+        "height": 1
+      },
+      "compartments": null,
+      "keywords": [],
+      "placement": {
+        "drawer": "main",
+        "col": 12,
+        "row": 7,
+        "level": 2,
+        "rotated": false
+      },
+      "notes": "",
+      "previous_codes": []
+    },
+    {
+      "code": "X6",
+      "name": "Label maker tape",
+      "short_name": "Label tape",
+      "contents": "Spare label maker cassettes",
+      "category": "X",
+      "usage": 4,
+      "size": {
+        "width": 1,
+        "depth": 2,
+        "height": 1
+      },
+      "compartments": null,
+      "keywords": [],
+      "placement": null,
+      "notes": "",
+      "previous_codes": []
+    },
+    {
+      "code": "Z1",
+      "name": "Empty",
+      "short_name": "Empty",
+      "contents": "Empty bin, parked as a spare",
+      "category": "Z",
+      "usage": null,
+      "size": {
+        "width": 2,
+        "depth": 2,
+        "height": 1
+      },
+      "compartments": null,
+      "keywords": [],
+      "placement": {
+        "drawer": "main",
+        "col": 3,
+        "row": 1,
+        "level": 1,
+        "rotated": false
+      },
+      "notes": "",
+      "previous_codes": []
+    },
+    {
+      "code": "Z2",
+      "name": "Empty",
+      "short_name": "Empty",
+      "contents": "Empty bin, parked as a spare",
+      "category": "Z",
+      "usage": null,
+      "size": {
+        "width": 1,
+        "depth": 1,
+        "height": 1
+      },
+      "compartments": null,
+      "keywords": [],
+      "placement": {
+        "drawer": "main",
+        "col": 12,
+        "row": 7,
+        "level": 1,
+        "rotated": false
+      },
+      "notes": "",
+      "previous_codes": []
+    }
+  ]
+}
