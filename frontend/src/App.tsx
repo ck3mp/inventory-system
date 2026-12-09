@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
-import { getHealth, type DrawerState, type Health } from './api'
+import { getHealth, watchDrawer, type DrawerState, type Health } from './api'
 import './App.css'
 
 // A placeholder that proves the deployment end to end: the server is up, it can
-// read the drawer file, and the frontend is served. The real screens replace it.
+// read the drawer file, the frontend is served, and live updates arrive. The real
+// screens replace it.
 
 const STATE_TITLE: Record<DrawerState, string> = {
   ok: 'Drawer file loaded',
@@ -19,15 +20,38 @@ function plural(n: number, word: string) {
 export default function App() {
   const [health, setHealth] = useState<Health | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [lastChange, setLastChange] = useState<string | null>(null)
 
   useEffect(() => {
-    const controller = new AbortController()
-    getHealth(controller.signal)
-      .then(setHealth)
-      .catch((e: unknown) => {
-        if (!controller.signal.aborted) setError(e instanceof Error ? e.message : String(e))
-      })
-    return () => controller.abort()
+    let controller = new AbortController()
+    const load = () => {
+      controller.abort()
+      controller = new AbortController()
+      const { signal } = controller
+      getHealth(signal)
+        .then((h) => {
+          setHealth(h)
+          setError(null)
+        })
+        .catch((e: unknown) => {
+          if (!signal.aborted) setError(e instanceof Error ? e.message : String(e))
+        })
+    }
+    load()
+    const stop = watchDrawer((event) => {
+      if (event) setLastChange(event.summary ?? 'The drawer file was changed outside the app.')
+      load()
+    })
+    // iOS drops live connections in the background, so check again on coming back.
+    const onShow = () => {
+      if (document.visibilityState === 'visible') load()
+    }
+    document.addEventListener('visibilitychange', onShow)
+    return () => {
+      stop()
+      document.removeEventListener('visibilitychange', onShow)
+      controller.abort()
+    }
   }, [])
 
   const drawer = health?.drawer
@@ -84,6 +108,7 @@ export default function App() {
               </p>
             )}
             {drawer.detail && <p className="detail">{drawer.detail}</p>}
+            {lastChange && <p className="detail">Last change: {lastChange}</p>}
             <p className="path">{drawer.path}</p>
           </>
         )}

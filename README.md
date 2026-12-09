@@ -12,11 +12,12 @@ size, how often it's used and exactly where it sits (column, row and level). It 
 that the layout obeys the stacking rules, suggests good homes for new bins, and tells you
 what to lift to reach any bin.
 
-**Status:** the drawer rules and command-line tools are done, and the web app runs in
-Docker. For now its page shows whether the drawer file is valid and a few totals. Still
-to come: a drawer map, search that tells you what to lift, adding and moving bins with
-suggestions, a printable pack, and a design that works on an iPhone. See
-[docs/SPEC.md](docs/SPEC.md) for the plan.
+**Status:** the drawer rules, the command-line tools and the web app's [API](#api) are
+done, and the app runs in Docker. For now its page shows whether the drawer file is valid
+and a few totals, and updates by itself when the file changes. Still to come: a drawer
+map, search that tells you what to lift, adding and moving bins with suggestions, a
+printable pack, and a design that works on an iPhone. See [docs/SPEC.md](docs/SPEC.md)
+for the plan.
 
 ## Quick start
 
@@ -46,6 +47,7 @@ The log should show the file being found and checked:
 INFO    main      logging to /data/logs, one file per day, keeping 28 days
 INFO    main      inventory-system 0.1.0
 INFO    main      drawer file /data/drawer.json: ok, 36 bins, 0 errors, 1 warning
+INFO    main      checking it for outside edits every 1s; backups in /data/backups, kept 365 days
 INFO    main      frontend: /app/static
 INFO    main      listening on http://0.0.0.0:8000
 ```
@@ -67,8 +69,8 @@ runs as an unprivileged user, and has a `HEALTHCHECK` that asks the app's `/api/
   `docker compose up -d`; a restart keeps the old user. Without `user:`, the image runs
   as uid 1000.
 - **The data folder.** The compose file mounts `./data` as `/data`. It holds
-  `drawer.json` and the daily logs (`data/logs`), and must be writable by the account in
-  `user:`. Mount the folder, never the file on its own: saving writes a new file and
+  `drawer.json`, its [backups](#backups) (`data/backups`) and the daily logs
+  (`data/logs`), and must be writable by the account in `user:`. Mount the folder, never the file on its own: saving writes a new file and
   renames it over `drawer.json`, which a single-file mount doesn't allow.
 - **If the log says `file logging off: cannot write to /data/logs`,** the app can't write
   to `data/`. `docker exec inventory-system id` shows who it runs as, and `ls -lnd data`
@@ -78,7 +80,8 @@ runs as an unprivileged user, and has a `HEALTHCHECK` that asks the app's `/api/
   [Synology NAS](#synology-nas).
 - **Editing over SMB.** Claude chats edit `drawer.json` with the command-line tools over a
   network share (see [Editing from a Claude chat](#editing-from-a-claude-chat)). The app
-  reads the file on every request, so changes show on the next page load.
+  notices within a second, keeps a backup of the version it replaced, and updates open
+  pages.
 - **Port.** The app listens on 8000 inside the container, published as 8420.
 - **Host names.** Set `ALLOWED_HOSTS` to the names you reach the app by (for example
   `nas.local,192.168.1.10`) to block DNS-rebinding attacks from other websites. Blank
@@ -135,12 +138,15 @@ sets the ones you're likely to change; the image sets the paths.
 | Variable | Default | Meaning |
 |---|---|---|
 | `ALLOWED_HOSTS` | any | Host names the app answers to, comma-separated |
-| `TZ` | UTC | Time zone for log timestamps and file names |
+| `TZ` | UTC | Time zone for log timestamps, backup names and the drawer's `updated` date |
 | `LOG_LEVEL` | INFO | DEBUG, INFO, WARNING or ERROR. DEBUG adds one line per request |
 | `LOG_RETENTION_DAYS` | 28 | Daily log files kept, today included (minimum 1) |
 | `LOG_DIR` | `DATA_DIR`/logs | Daily log files, `inventory-YYYY-MM-DD.log`; none without `DATA_DIR` |
 | `DATA_DIR` | /data (image) | Folder holding `drawer.json` and the logs |
 | `DRAWER_FILE` | `DATA_DIR`/drawer.json | The drawer file; overrides `DATA_DIR` |
+| `BACKUP_DIR` | `DATA_DIR`/backups | Dated backups; without `DATA_DIR`, a `backups` folder beside the drawer file |
+| `BACKUP_RETENTION_DAYS` | 365 | Backups older than this are deleted (minimum 1) |
+| `WATCH_INTERVAL_S` | 1 | How often, in seconds, the file is checked for outside edits |
 | `STATIC_DIR` | /app/static (image) | The built frontend; from source, `frontend/dist` if built |
 | `HOST` | 0.0.0.0 (image) | Address to listen on; 127.0.0.1 from source |
 | `PORT` | 8000 | Port to listen on |
@@ -157,7 +163,18 @@ repository. The tools look for it in this order:
 3. `data/drawer.json` in the checkout (ignored by git)
 
 To try everything without a drawer of your own, use the made-up sample:
-`DRAWER_FILE=tests/fixtures/sample-drawer.json`.
+`DRAWER_FILE=tests/fixtures/sample-drawer.json`. Copy it somewhere first if you'll change
+anything, because the app and `edit` write to the file.
+
+## Backups
+
+Before every change it makes, and whenever it notices that someone else changed the file,
+the app copies the previous version to `data/backups`, named by the local time:
+`drawer-2026-12-09T18-41-05.json`. They are the only history, so include `data/` in the
+NAS's own backups. Backups older than `BACKUP_RETENTION_DAYS` (365) are deleted.
+
+To go back to one, copy it over `drawer.json`. The app picks it up within a second and
+keeps the version it replaced as a backup, so nothing is lost.
 
 ## Editing from a Claude chat
 
@@ -171,8 +188,9 @@ python3 -m inventory.layout.validate
 python3 -m inventory.layout.suggest --size 2x2x1 --usage 2 --category U
 ```
 
-The app reads the file on every request, so a change made this way shows on the next
-page load.
+The app notices the change within a second, keeps a backup of the version it replaced,
+and updates any open page. A change sent from a page that was loaded before the edit is
+refused as stale, so it can't undo what the chat did.
 
 ## Finding a home for a new bin
 
@@ -187,6 +205,32 @@ bin. Busy bins go at the front and on top. `edit` refuses to save anything that 
 rules, and also moves, removes, deletes and renumbers bins; run it with `--help` for
 details.
 
+## API
+
+The app's JSON API is under `/api`; open `/api/docs` on a running app to try it. It is
+how the app's pages read and change the drawer, using the same rules as the
+command-line tools.
+
+| Endpoint | Does |
+|---|---|
+| `GET /api/health` | Version, and the drawer file's state |
+| `GET /api/drawer` | The drawer, its issues and everything worked out from it (what to lift, level views, free squares) |
+| `GET /api/events` | Live updates: `changed` whenever the file changes |
+| `POST /api/bins` | Add a bin |
+| `PATCH /api/bins/{code}` | Edit a bin's name, contents, keywords, usage, category, size and so on |
+| `POST /api/bins/{code}/move` | Move a bin, or slide it under a top bin |
+| `POST /api/bins/{code}/unplace` | Take a bin out, keeping it with no home |
+| `DELETE /api/bins/{code}` | Delete a bin |
+| `POST /api/renumber` | Renumber codes front to back |
+| `POST /api/suggest` | Ranked places for a new or moving bin |
+| `POST /api/validate` | Check a document without saving it |
+
+Changes send JSON and an `If-Match` header with the drawer's ETag from `GET /api/drawer`,
+so a change made from an out-of-date page is refused (409) instead of overwriting newer
+edits. Add `?dry_run=1` to check a change without saving it. A change that would break the
+rules is refused (422) with the reasons, and while the file on disk breaks the rules the
+app is read-only (423). [docs/SPEC.md](docs/SPEC.md#api) has the details.
+
 ## Grid
 
 Columns run left to right, rows run back from the front, and levels run up from the
@@ -199,7 +243,8 @@ The backend is managed with [uv](https://docs.astral.sh/uv/) and the frontend wi
 
 ```sh
 uv sync
-export DRAWER_FILE=tests/fixtures/sample-drawer.json
+mkdir -p /tmp/inventory && cp tests/fixtures/sample-drawer.json /tmp/inventory/drawer.json
+export DRAWER_FILE=/tmp/inventory/drawer.json   # changes and backups go there
 uv run inventory serve --reload             # backend on http://127.0.0.1:8000
 
 cd frontend && npm ci && npm run dev        # frontend on http://localhost:5173
@@ -227,6 +272,14 @@ uv run ruff check .
 uv run ruff format --check .
 uv run mypy
 cd frontend && npm run check                # lint, type check, tests and build
+```
+
+After changing the API, update the frontend's copy of its description and the types made
+from it, and commit both; pytest and `npm run check` fail until they match:
+
+```sh
+uv run python -m inventory.api.openapi      # writes frontend/openapi.json
+cd frontend && npm run api-types            # writes frontend/src/api-types.ts
 ```
 
 CI runs the same checks on `main` and on version tags, on the Python version in

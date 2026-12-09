@@ -18,6 +18,19 @@ updates:
       frontend:
         patterns: ["*"]
 
+  # The API type generator (frontend/codegen), kept apart from the app because
+  # openapi-typescript needs TypeScript 5's compiler API, which TypeScript 7 lacks.
+  - package-ecosystem: npm
+    directory: /frontend/codegen
+    schedule:
+      interval: weekly
+    groups:
+      codegen:
+        patterns: ["*"]
+    ignore:
+      - dependency-name: typescript
+        versions: [">=6"]
+
   # SHA-pinned actions in .github/workflows
   - package-ecosystem: github-actions
     directory: /

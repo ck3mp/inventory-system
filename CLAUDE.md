@@ -50,8 +50,11 @@ cd frontend && npm run dev                                 # frontend on :5173, 
 uv run inventory validate                                  # the tools, with the app's settings
 uv run inventory --env-file .env serve                     # settings from .env (see .env.example)
 docker compose -f docker-compose.dev.yml up -d --build     # the image, on http://localhost:8420
+uv run python -m inventory.api.openapi && (cd frontend && npm run api-types)   # after an API change
 ```
-Add `DRAWER_FILE=tests/fixtures/sample-drawer.json` to try them on the sample drawer.
+Add `DRAWER_FILE=tests/fixtures/sample-drawer.json` to try them on the sample drawer. The
+app and `edit` write to that file, so give `serve` a copy (see README, "Running from
+source").
 
 `inventory/layout` must stay standard-library only. `python3 -m inventory.layout.<tool>`
 must keep working from a plain checkout with nothing installed, because Claude chats run
@@ -64,7 +67,11 @@ it that way. So `inventory/__init__.py` must stay standard-library only as well.
 - Say "level" for height. Avoid "layer" in the UI except for "Level map".
 - British English in the UI.
 - Every change to the drawer goes through `inventory.layout.ops`, which checks the result
-  against the rules. The command line and the API are thin wrappers over it.
+  against the rules. The command line and the API are thin wrappers over it; in the app,
+  `DrawerStore.apply` runs it, checks the ETag, takes the backup and saves.
+- After changing the API, regenerate `frontend/openapi.json` and
+  `frontend/src/api-types.ts` (see Commands) and commit both. pytest and `npm run check`
+  fail until they match.
 - The backend imports `inventory.layout` and never copies the rules. If the frontend needs
   rule logic, it calls the API.
 - iPhone Safari is a first-class target: follow "Design and devices" in the spec.
@@ -78,10 +85,12 @@ it that way. So `inventory/__init__.py` must stay standard-library only as well.
 ## Layout of the repo
 ```
 inventory/layout/           model, validate, derive, ops (changes), suggest, edit (CLI); stdlib only
-inventory/api/              FastAPI app (app.py) and the drawer file reader (drawer.py)
+inventory/api/              FastAPI app: store.py (the file in memory, watcher, backups),
+                            routes.py, schemas.py (the API's models), errors.py, server.py
 inventory/cli.py            the `inventory` command: serve, healthcheck, the layout tools
 inventory/config.py         settings from environment variables
 frontend/                   React, TypeScript and Vite; Node pinned in .nvmrc
+frontend/codegen/           openapi-typescript, with its own TypeScript 5 (see the spec)
 schema/drawer.schema.json   JSON Schema for drawer.json
 tests/                      pytest; drawers.py builds tiny drawers; fixtures/sample-drawer.json is made-up
 tools/claude/               old Claude-chat helpers (claude.ai sheet, print canvas); delete with F9

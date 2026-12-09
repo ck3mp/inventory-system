@@ -65,7 +65,10 @@ iPhone: web first, but the phone must work properly.
   version lives; the app reads it at runtime. Dependencies are locked in `uv.lock`.
 - FastAPI and uvicorn, **one worker only**: the drawer is held in memory with a write lock
   and live-update subscribers.
-- Pydantic request models; `jsonschema` for the schema check; ruff, mypy and pytest.
+- Pydantic request and response models; ruff, mypy and pytest. The file's shape is
+  checked by a standard-library mirror of the schema (`validate.check_shape`), so the
+  command line needs nothing installed; the tests use `jsonschema` to keep the two in
+  step.
 - The command line, `inventory` (`serve [--reload]`, `validate`, `suggest`, `edit`,
   `--healthcheck`, `--version`), reads the same settings as the app, so `inventory
   validate` in the container checks the live file. `python -m inventory.layout.<tool>`
@@ -81,7 +84,12 @@ iPhone: web first, but the phone must work properly.
 - Fuse.js for typo-tolerant search in the browser.
 - The Inter font served by the app itself, with no call to Google Fonts.
 - TypeScript types generated from the API's OpenAPI description (`openapi-typescript`) and
-  committed, so the frontend can't drift from the API.
+  committed, so the frontend can't drift from the API. The description is exported to
+  `frontend/openapi.json` (`python -m inventory.api.openapi`) and the types to
+  `frontend/src/api-types.ts` (`npm run api-types`). The generator lives in
+  `frontend/codegen` with its own TypeScript 5, because it needs TypeScript 5's compiler
+  API, which TypeScript 7 doesn't have. pytest and `npm run check` fail if either file is
+  out of date.
 
 **Maps:** CSS Grid, not SVG. The drawer is a grid, so a bin is just
 `grid-column: 12 / span 3`. Text wraps by itself, container queries show less text in
@@ -141,20 +149,20 @@ with `--env-file` support as in smartthings-pushover. Blank means the default.
 |---|---|---|
 | `DATA_DIR` | `/data` in the image | Folder holding the drawer, backups and logs |
 | `DRAWER_FILE` | `DATA_DIR/drawer.json` | The live drawer file; also read by the command line |
-| `BACKUP_DIR` | `DATA_DIR/backups` | Dated backups *(phase 4)* |
-| `BACKUP_RETENTION_DAYS` | 365 | Backups older than this are deleted *(phase 4)* |
+| `BACKUP_DIR` | `DATA_DIR/backups` | Dated backups; without `DATA_DIR`, a `backups` folder beside the drawer file |
+| `BACKUP_RETENTION_DAYS` | 365 | Backups older than this are deleted |
 | `LOG_DIR` | `DATA_DIR/logs` | Daily log files, `inventory-YYYY-MM-DD.log` |
 | `LOG_RETENTION_DAYS` | 28 | Daily log files kept |
 | `LOG_LEVEL` | INFO | DEBUG, INFO, WARNING or ERROR |
 | `STATIC_DIR` | `/app/static` in the image | The built frontend; outside the image, `frontend/dist` if built |
 | `HOST` | `0.0.0.0` in the image | Address to listen on; `127.0.0.1` outside the image |
 | `PORT` | 8000 | Port inside the container (published as 8420) |
-| `WATCH_INTERVAL_S` | 1 | How often the file is checked for outside edits *(phase 4)* |
+| `WATCH_INTERVAL_S` | 1 | How often the file is checked for outside edits |
 | `ALLOWED_HOSTS` | `*` | Host names the app answers to, e.g. `nas.local,192.168.1.10`; `localhost` always works |
 | `TZ` | UTC | Time zone for log times, backup names and `updated` |
 
-- **Watching the file:** the backend checks the file's size and time every
-  `WATCH_INTERVAL_S` and compares a hash when they change. Polling works over SMB, on
+- **Watching the file:** the backend checks the file's size, time and inode every
+  `WATCH_INTERVAL_S`, and on every request, and compares a hash when they change. Polling works over SMB, on
   Docker Desktop and on NAS folders, where file-change notifications are unreliable. A
   file that fails to parse is retried for about a second before being reported, because
   the command line writes in place and the app may catch it half-written.
@@ -319,15 +327,33 @@ All endpoints are JSON. Writes need `Content-Type: application/json` and
 | POST | `/api/validate` | Validate a document sent in the body; returns the issues |
 | POST | `/api/renumber` | `?dry_run=1` returns the mapping; otherwise applies it |
 
-Errors: `409` when the ETag is stale; `422` with the issue list when a change would break
-the schema or the rules; `423` with the issue list while the file on disk is invalid
-(read-only mode); `503` with the file's status from `GET /api/drawer` when the file is
-missing, unreadable or not JSON.
+Every change takes `?dry_run=1`, which checks it and returns the result without saving;
+a dry run needs no `If-Match`. A change that changes nothing saves nothing. A change's
+response is `{dry_run, saved, summary, steps, renamed, warnings, etag, code, bin}`, with
+the new ETag in the `ETag` header as well.
+
+Every error is `{"error", "detail"}`, plus `issues`, `lift`, `etag` or `status` where they
+apply:
+
+| Status | `error` | When |
+|---|---|---|
+| 404 | `not_found` | No bin with that code |
+| 409 | `stale` | `If-Match` isn't the current ETag; `etag` is the current one |
+| 415 | `unsupported_media_type` | A body that isn't JSON |
+| 422 | `bad_input` | A request that doesn't make sense; `issues` names the fields |
+| 422 | `invalid` | The change would break the schema or the rules; `issues` lists them |
+| 422 | `blocked` | Bins are on top of it; `lift` lists them in rounds, top first |
+| 423 | `read_only` | The file on disk is invalid; `issues` lists its errors |
+| 428 | `precondition_required` | A change without `If-Match` |
+| 500 | `save_failed` | A backup or the file couldn't be written; nothing changed |
+| 503 | `unavailable` | The file is missing, unreadable or not JSON; `status` is its state |
+
+`/api/events` sends `ready` on connecting (`{etag, state}`, with a 2-second reconnect
+delay), `changed` whenever the file changes (`{etag, state, source, summary, at}`, where
+`source` is `app` or `outside`), and a `: ping` comment every 15 seconds. When the app
+stops, open streams end at once, and browsers reconnect to the next container.
 
 The OpenAPI description is at `/api/openapi.json`, with interactive docs at `/api/docs`.
-Phase 2 serves `/api/health` and `/api/drawer`, the latter with the document, the issues
-and a summary (bins, placed, free cells, volume) but not yet the derived data. Both read
-the file on every request.
 
 Endpoints are thin wrappers over library functions in `inventory/layout/` (`ops.py` for
 edits, `derive.py` for derived data). The command line uses the same
@@ -340,7 +366,9 @@ functions and must keep working, because Claude chats use it.
   - whole-drawer behaviour on the sample fixture;
   - API tests: stale writes, outside edits, half-written files, invalid writes
     (overlapping, floating, unsupported), moving a bin with others on top, read-only mode
-    and backups.
+    and backups;
+  - live updates through a real server, because the test client can't read a stream
+    that never ends.
 - **Frontend:** Vitest and Testing Library for components.
 - **End to end:** Playwright on desktop Chromium and on WebKit with an iPhone profile,
   covering the definition of done. Each print page is printed to PDF and must come out as
@@ -356,8 +384,8 @@ Each phase is a branch and a PR. CI doesn't run on PRs, so the local checks are 
 | 0 | Import | Done: the repo as the chat produced it, minus the data, renders and owner's name; public repo with the ruleset |
 | 1 | Tooling | Done: uv project, `inventory` package, lint cleanup, sample fixture, `DRAWER_FILE`, docs |
 | 2 | Pipeline | Done: minimal API (`/api/health`, `/api/drawer`) and placeholder page, `inventory` command line, Dockerfile, compose files, CI, Dependabot, release 0.1.0, deployed to the NAS with the live file switched over |
-| 3 | Rules library | This PR: `ops.py`, `derive.py` and the fixes listed below, each with tests |
-| 4 | API | File store, watcher, live updates, ETags, backups, change log, every endpoint, API tests |
+| 3 | Rules library | Done: `ops.py`, `derive.py` and the fixes listed below, each with tests |
+| 4 | API | This PR: file store, watcher, live updates, ETags, backups, change log, every endpoint, API tests, generated TypeScript types |
 | 5 | Design and shell | Mock-up approved, design tokens, desktop and iPhone layouts, manifest and icons, dark mode |
 | 6 | Read features | F1, F2, F3 (read-only), F4, F5. Release 0.2.0 |
 | 7 | Edit features | F3 editing, F6, F7, F8, F10 |

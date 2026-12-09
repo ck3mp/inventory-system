@@ -8,6 +8,28 @@ All notable changes to this project are recorded here. The format follows
 
 ### Added
 
+- The whole API, as the spec lists it: add, edit, move, unplace and delete bins, renumber,
+  suggest and validate, alongside the drawer and health. Changes need `If-Match` with the
+  drawer's ETag, so one made from an out-of-date page is refused (409) instead of
+  overwriting a newer edit. `?dry_run=1` checks a change without saving it. Every error
+  has the same shape, `{"error", "detail"}` plus the issues, the bins to lift or the
+  current ETag where they apply. The interactive docs are at `/api/docs`.
+- `GET /api/drawer` includes everything derived from the drawer: per bin what it sits on,
+  what's above and below it, what to lift to reach it and how much shows from above; level
+  views, free squares, volume and counts.
+- Live updates at `/api/events`: a `changed` event whenever the drawer file changes,
+  whether the app changed it or a Claude chat did. The placeholder page uses it to update
+  its totals and show the last change.
+- The app keeps the drawer in memory and checks the file every `WATCH_INTERVAL_S` (1 s)
+  and on every request. It waits up to a second for a file caught half-written, and goes
+  read-only (423) while the file breaks the rules.
+- Backups: before every change the app makes, and whenever it notices an outside edit,
+  the previous version is copied to `data/backups/drawer-YYYY-MM-DDTHH-MM-SS.json`.
+  They're kept for `BACKUP_RETENTION_DAYS` (365). `BACKUP_DIR` moves them.
+- One log line per change, e.g. `updated B1: usage`, and one per outside edit.
+- The frontend's API types are generated from the API's OpenAPI description
+  (`frontend/openapi.json`, `npm run api-types`). pytest and `npm run check` fail if
+  either is out of date, and CI checks the types.
 - `inventory/layout/ops.py`: every change to the drawer (add, edit, move, slide under,
   unplace, delete, renumber) as one library for the app and the command line. Each change
   works on a copy, is checked against the rules, and comes with a summary and the steps to
@@ -29,6 +51,10 @@ All notable changes to this project are recorded here. The format follows
 
 ### Changed
 
+- A `503` from `GET /api/drawer` now has the shared error shape, with the file's state
+  under `status`.
+- On `docker stop`, open live-update connections end at once, so the app stops in well
+  under a second instead of waiting for them.
 - `python -m inventory.layout.edit` is a thin command line over `ops.py`. `set` takes only
   the editable fields (name, short_name, contents, keywords, compartments, usage, notes,
   category and size), checks each value, and gives the bin a new code when its category
@@ -48,6 +74,10 @@ All notable changes to this project are recorded here. The format follows
 
 ### Fixed
 
+- A local `docker build` after a code change could install the previous code: uv's cache
+  keys our own package on `pyproject.toml`, not on the code. The Dockerfile now rebuilds
+  the package every time. Images built by CI weren't affected, because CI starts with an
+  empty cache.
 - What to lift first now includes a bin on the far end of a long bin lying across the
   one you want. The old print pages had the same gap.
 - `model.save(atomic=True)` keeps the file's permissions (0644 for a new file), syncs it

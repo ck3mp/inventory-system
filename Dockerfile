@@ -37,11 +37,13 @@ RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --frozen --no-dev --no-install-project
 
 # Then the project itself, installed non-editable so the runtime stage
-# needs only the venv.
+# needs only the venv. --reinstall-package rebuilds it every time: uv's cache
+# keys a local project on pyproject.toml, so without it a rebuild after a code
+# change can reinstall the old code from the cache mount.
 COPY README.md ./
 COPY inventory/ ./inventory/
 RUN --mount=type=cache,target=/root/.cache/uv \
-    uv sync --frozen --no-dev --no-editable
+    uv sync --frozen --no-dev --no-editable --reinstall-package inventory-system
 
 
 FROM ${PYTHON_IMAGE}

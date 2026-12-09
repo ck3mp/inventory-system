@@ -5,6 +5,7 @@
   turned bins, a partly hidden bin, free squares and a bin with no home
 """
 
+import os
 from pathlib import Path
 
 from inventory.layout import model
@@ -50,3 +51,18 @@ def tiny(bins, *, grid=(4, 4, 4), categories="AB"):
 
 def bin_(data, code):
     return next(b for b in data["bins"] if b["code"] == code)
+
+
+def edit_outside(path, change):
+    """What a Claude chat does: load the file, change it, save it in place. The file's
+    time is moved on a second, because two quick writes can share a timestamp on Linux,
+    and the app notices changes by size and time."""
+    data = model.load(path)
+    change(data)
+    model.save(data, path)
+    later(path)
+
+
+def later(path):
+    st = os.stat(path)
+    os.utime(path, ns=(st.st_atime_ns, st.st_mtime_ns + 1_000_000_000))

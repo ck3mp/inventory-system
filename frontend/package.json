@@ -9,7 +9,9 @@
     "lint": "oxlint --deny-warnings",
     "typecheck": "tsc -b",
     "test": "vitest run",
-    "check": "npm run lint && npm run typecheck && npm test && npm run build",
+    "api-types": "npm ci --prefix codegen --no-audit --no-fund --silent && codegen/node_modules/.bin/openapi-typescript openapi.json -o src/api-types.ts --default-non-nullable=false --root-types --root-types-no-schema-prefix",
+    "api-types:check": "npm run api-types -- --check",
+    "check": "npm run api-types:check && npm run lint && npm run typecheck && npm test && npm run build",
     "preview": "vite preview"
   },
   "dependencies": {
