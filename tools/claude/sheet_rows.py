@@ -22,10 +22,10 @@ import sys
 from pathlib import Path
 
 try:
-    from inventory.layout import model
+    from inventory.layout import derive, model
 except ImportError:
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-    from inventory.layout import model
+    from inventory.layout import derive, model
 
 HEADER = ["Code", "Name", "Category", "Usage", "What's inside", "Width", "Depth", "Height", "Map columns",
           "Map rows", "Level (1 = floor)", "How to reach it", "Sits on", "Notes", "Previous codes"]
@@ -42,7 +42,7 @@ def rows(data: dict) -> list[list]:
         if c in dr.placed:
             p = dr.placed[c]
             cols, rws = model.where(p)
-            level, reach = p.z + 1, dr.reach(c)
+            level, reach = p.z + 1, derive.reach_text(derive.lift_order(dr, c))
             sits = ", ".join(dr.sits_on(c)) or "Drawer floor"
             cols, rws = "'" + cols, "'" + rws
         else:

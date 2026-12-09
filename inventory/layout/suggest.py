@@ -29,7 +29,7 @@ import json
 import sys
 from dataclasses import dataclass, field
 
-from . import model, validate
+from . import derive, model, validate
 
 EMPTY_WEIGHT = 0.2
 
@@ -90,10 +90,7 @@ class Spot:
         }
 
 
-def parse_size(text: str) -> tuple[int, int, int]:
-    # Accept the multiplication sign as well as a plain x.
-    w, d, h = (int(v) for v in text.lower().replace("\u00d7", "x").split("x"))
-    return w, d, h
+parse_size = model.parse_size
 
 
 def suggest(
@@ -109,13 +106,17 @@ def suggest(
     if bad:
         raise ValueError("Fix the drawer data first:\n" + "\n".join(str(i) for i in bad))
     dr = model.Drawer(data, drawer_id)
-    if move and move in dr.placed and dr.above(move):
-        raise ValueError(f"{move} has {', '.join(dr.above(move))} on top of it. Move those first.")
+    if move and move in dr.placed:
+        rounds = derive.lift_order(dr, move)
+        if rounds:
+            text = derive.reach_text(rounds)
+            raise ValueError(f"{move} has bins on top of it: {text[0].lower()}{text[1:]} first.")
     skip = {move} if move else set()
     occ = dr.occupancy(skip=skip)
     weights: dict[int, float] = {t: dr.tiers[t]["weight"] for t in dr.tiers}
     w_new = weights.get(usage, EMPTY_WEIGHT) if usage else EMPTY_WEIGHT
-    top_view = {cell: c for cell, c in dr.top_view().items() if c not in skip}
+    # what you'd see from above with the moving bin gone: bins it covered count again
+    top_view = dr.top_view(skip=skip)
     visible = set(top_view.values())
     same_cat = [
         p for c, p in dr.placed.items() if c not in skip and dr.bins[c]["category"] == category
@@ -200,7 +201,7 @@ def suggest(
 
     # 2. Slide under a top bin with the same footprint
     for c, p in dr.placed.items():
-        if c in skip or dr.above(c):
+        if c in skip or any(o not in skip for o in dr.above(c)):
             continue
         for w, d, rot in shapes:
             if (w, d) != (p.w, p.d) or p.z + H + p.h > dr.levels:

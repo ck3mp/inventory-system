@@ -112,8 +112,11 @@ def test_a_badly_hand_edited_file_is_invalid_not_a_crash(drawer):
     drawer.write_text(json.dumps(bad), encoding="utf-8")
     r = client(drawer).get("/api/drawer")
     assert r.status_code == 200
-    assert r.json()["state"] == "invalid"
-    assert "could not read this file" in r.json()["detail"]
+    body = r.json()
+    assert body["state"] == "invalid"
+    assert body["summary"] is None  # too broken to count
+    code = bad["bins"][0]["code"]
+    assert any(i["code"] == code and "size must be" in i["message"] for i in body["issues"])
 
 
 # ---- hosts -------------------------------------------------------------------------------

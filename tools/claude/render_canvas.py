@@ -11,10 +11,10 @@ import argparse, html, json, math, os, sys
 from pathlib import Path
 
 try:
-    from inventory.layout import model
+    from inventory.layout import derive, model
 except ImportError:
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-    from inventory.layout import model
+    from inventory.layout import derive, model
 
 ap = argparse.ArgumentParser()
 ap.add_argument("out_dir")
@@ -23,6 +23,7 @@ ap.add_argument("--plain", action="store_true", help="also write plain .html cop
 ARGS = ap.parse_args()
 DATA = model.load(ARGS.file)
 DR = model.Drawer(DATA)
+COLS, ROWS, LEVELS = DR.cols, DR.rows, DR.levels  # never assume 20 x 10 x 4
 ORDER = "".join(c["id"] for c in DATA["categories"])
 CATEGORY = {c["id"]: c["name"] for c in DATA["categories"]}
 FILL = {c["id"]: c["fill"] for c in DATA["categories"]}
@@ -56,8 +57,8 @@ def visible():
 esc = html.escape
 U = 50
 ROOT = ARGS.out_dir
-# the bin(s) you have to lift first: every top bin that sits over this one
-TOPOF = {c: (" + ".join(sorted((o for o in b["above"] if not L2[o]["above"]), key=sortkey)) or None) for c, b in L2.items()}
+# the bin(s) you have to lift first: the first round of derive.lift_order
+TOPOF = {c: (" + ".join(r[0]) if (r := derive.lift_order(DR, c)) else None) for c in L2}
 
 HEAD = """<!doctype html>
 <html lang="en">
@@ -99,8 +100,8 @@ def header(title, sub, right):
 def right_note(t):
     return f'<p style="margin: 0; font-size: 12px; line-height: 16px; color: #5c5c5c; text-align: right">{t}</p>'
 
-ROW_LABELS = "".join(f'<div style="height: {U}px; display: flex; align-items: center; justify-content: flex-end; font-size: 12px; color: #5c5c5c">{r}</div>' for r in range(10, 0, -1))
-COL_LABELS = "".join(f'<div style="width: {U}px; text-align: center; font-size: 12px; color: #5c5c5c">{i}</div>' for i in range(1, 21))
+ROW_LABELS = "".join(f'<div style="height: {U}px; display: flex; align-items: center; justify-content: flex-end; font-size: 12px; color: #5c5c5c">{r}</div>' for r in range(ROWS, 0, -1))
+COL_LABELS = "".join(f'<div style="width: {U}px; text-align: center; font-size: 12px; color: #5c5c5c">{i}</div>' for i in range(1, COLS + 1))
 LEGEND_ITEMS = [("W", "Wires"), ("B", "Batteries"), ("U", "USB, data & AV"), ("P", "3D printing"),
                 ("E", "Electronics & soldering"), ("N", "Networking"), ("M", "Mains & chargers"),
                 ("T", "Tools & fixings"), ("X", "Misc")]
@@ -113,7 +114,7 @@ def map_block(boxes):
     return (f'<div style="display: flex; gap: 6px; align-self: center">'
             f'<div style="width: 18px; display: flex; flex-direction: column">{ROW_LABELS}</div>'
             f'<div style="display: flex; flex-direction: column; gap: 4px">'
-            f'<div style="position: relative; width: {20*U}px; height: {10*U}px; border: 2px solid #1a1a1a; border-radius: 4px; '
+            f'<div style="position: relative; width: {COLS*U}px; height: {ROWS*U}px; border: 2px solid #1a1a1a; border-radius: 4px; '
             f'box-sizing: content-box; background-color: #fafafa; background-image: linear-gradient(#e3e3e3 1px, transparent 1px), '
             f'linear-gradient(90deg, #e3e3e3 1px, transparent 1px); background-size: {U}px {U}px">\n' + "\n".join(boxes) +
             f'\n</div><div style="display: flex; padding-left: 2px">{COL_LABELS}</div>'
@@ -125,14 +126,14 @@ def lines(text, width, px):
     return max(1, math.ceil(len(text) / per))
 
 def box(x, y, w, d, inner, fill, dashed=False, hatch=False):
-    left, top = x * U + 2, (10 - y - d) * U + 2
+    left, top = x * U + 2, (ROWS - y - d) * U + 2
     bg = (f"background-color: #ffffff; background-image: repeating-linear-gradient(135deg, {fill} 0px, {fill} 6px, #ffffff 6px, #ffffff 11px)"
           if hatch else f"background: {fill}")
     return (f'<div style="position: absolute; left: {left}px; top: {top}px; width: {w*U-4}px; height: {d*U-4}px; box-sizing: border-box; '
             f'{bg}; border: 1.5px {"dashed" if dashed else "solid"} #2b2b2b; border-radius: 6px; padding: 4px 5px; overflow: hidden; color: #1a1a1a">{inner}</div>')
 
 def free_box(i, j):
-    return (f'<div style="position: absolute; left: {i*U+2}px; top: {(9-j)*U+2}px; width: {U-4}px; height: {U-4}px; box-sizing: border-box; '
+    return (f'<div style="position: absolute; left: {i*U+2}px; top: {(ROWS-1-j)*U+2}px; width: {U-4}px; height: {U-4}px; box-sizing: border-box; '
             f'border: 1.5px dashed #8a8a8a; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 12px; color: #5c5c5c">free</div>')
 
 def label(c, w, d, under=None):
@@ -190,7 +191,7 @@ boxes += [free_box(i, j) for (i, j) in free]
 main = HEAD.format(title="Drawer map") + f'<div style="{ROOT_STYLE}">' + header(
     "Drawer map",
     'Looking down into the drawer. Each box is the bin on top; <b style="font-weight: 600">under</b> lists what is stacked beneath it, top first.',
-    right_note("Gridfinity · 20 × 10 grid · 4 units high<br>Bin contents, A–Z and layer maps follow")) + map_block(boxes) + LEGEND + "</div>\n" + TAIL
+    right_note(f"Gridfinity · {COLS} × {ROWS} grid · {LEVELS} units high<br>Bin contents, A–Z and layer maps follow")) + map_block(boxes) + LEGEND + "</div>\n" + TAIL
 
 # ---------------- A-Z ----------------
 # A-Z entries: every bin name plus its keywords; bins with the same name share a line
@@ -234,7 +235,7 @@ per = -(-len(entries) // 3)
 cols = "".join('<div style="display: flex; flex-direction: column">' + "".join(entries[k*per:(k+1)*per]) + "</div>" for k in range(3))
 key = HEAD.format(title="Find it A to Z") + f'<div style="{ROOT_STYLE}; gap: 16px">' + header(
     "Find it, A–Z", 'Look up the code, then find it on the map. <b style="font-weight: 600">under</b> means lift that bin first.',
-    right_note("Map: columns 1–20 left to right,<br>rows 1–10 from the front")) + \
+    right_note(f"Map: columns 1–{COLS} left to right,<br>rows 1–{ROWS} from the front")) + \
     f'<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 28px">{cols}</div>' + \
     ('<div style="margin-top: auto; display: flex; gap: 28px; font-size: 12px; line-height: 16px; color: #3d3d3d">'
      '<p style="margin: 0; flex: 1"><b style="font-weight: 600">Most used, front and on top:</b> ' + esc(MOST_USED) + '.</p>'
@@ -284,10 +285,10 @@ def headroom():
     for c, v in vis.items():
         b = L2[c]
         top = b["z"] + b["h"]
-        if v["partial"] or top >= 4 or v["w"] < 2 or v["d"] < 2:
+        if v["partial"] or top >= LEVELS or v["w"] < 2 or v["d"] < 2:
             continue
         cs, rs = span(v["x"] + 1, v["x"] + v["w"]), span(v["y"] + 1, v["y"] + v["d"])
-        out.append((4 - top, v["w"] * v["d"], c, cs, rs))
+        out.append((LEVELS - top, v["w"] * v["d"], c, cs, rs))
     out.sort(key=lambda t: (-t[0] * t[1]))
     return out
 ROOM = headroom()
@@ -321,7 +322,7 @@ def paginate():
     return pages
 
 def contents_page(n, total, colA, colB, foot=""):
-    sub = 'What each bin holds, by category. Columns 1–20 from the left, rows 1–10 from the front.'
+    sub = f'What each bin holds, by category. Columns 1–{COLS} from the left, rows 1–{ROWS} from the front.'
     return HEAD.format(title=f"Bin contents {n} of {total}") + f'<div style="{ROOT_STYLE}; gap: 8px">' + header(
         f"Bin contents ({n} of {total})", sub, right_note("<b style=\"font-weight: 600\">under X</b> = lift bin X first<br>Same codes and colours as the maps")) + \
         f'<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 32px; align-items: start">' \
@@ -348,7 +349,7 @@ KEY_SOLID = '<div style="display: flex; align-items: center; gap: 6px"><div styl
 KEY_HATCH = f'<div style="display: flex; align-items: center; gap: 6px"><div style="width: 22px; height: 16px; border-radius: 4px; {hatch_style("#bdbdbd")}; border: 1.5px dashed #2b2b2b"></div>Taller bin from a lower layer</div>'
 KEY_AIR = '<div style="display: flex; align-items: center; gap: 6px"><div style="width: 22px; height: 16px; border-radius: 4px; background: #fafafa; border: 1px solid #c9c9c9"></div>Empty space</div>'
 layers = {}
-for lvl in range(1, 5):
+for lvl in range(1, LEVELS + 1):
     k = lvl - 1
     bx = []; ns = nh = 0; occ = set()
     for c, b in sorted(L2.items(), key=lambda t: sortkey(t[0])):
@@ -370,11 +371,11 @@ for lvl in range(1, 5):
                      f'font-size: 12px; line-height: 15px">{chip}</div>')
             bx.append(box(b["x"], b["y"], w, d, inner, FILL[c[0]], dashed=True, hatch=True))
     if lvl == 1:
-        bx += [free_box(i, j) for i in range(20) for j in range(10) if (i, j) not in occ]
+        bx += [free_box(i, j) for i in range(COLS) for j in range(ROWS) if (i, j) not in occ]
     tally = f"{ns} bins." if lvl == 1 else f"{ns} bins start here; {nh} taller bins pass through from below."
     right = f'<div style="display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: #1a1a1a">{KEY_SOLID}{KEY_HATCH}{KEY_AIR}</div>'
-    layers[lvl] = HEAD.format(title=f"Layer {lvl} of 4") + f'<div style="{ROOT_STYLE}">' + header(
-        f"Layer {lvl} of 4", f"{SUB[lvl]} {tally}", right) + map_block(bx) + LEGEND + "</div>\n" + TAIL
+    layers[lvl] = HEAD.format(title=f"Layer {lvl} of {LEVELS}") + f'<div style="{ROOT_STYLE}">' + header(
+        f"Layer {lvl} of {LEVELS}", f"{SUB.get(lvl, SUB[4])} {tally}", right) + map_block(bx) + LEGEND + "</div>\n" + TAIL
     print("layer", lvl, ns, nh, len(occ))
 
 os.makedirs(f"{ROOT}/project", exist_ok=True)
