@@ -63,11 +63,13 @@ it that way. So `inventory/__init__.py` must stay standard-library only as well.
   20 × 10; read it from the data.
 - Say "level" for height. Avoid "layer" in the UI except for "Level map".
 - British English in the UI.
+- Every change to the drawer goes through `inventory.layout.ops`, which checks the result
+  against the rules. The command line and the API are thin wrappers over it.
 - The backend imports `inventory.layout` and never copies the rules. If the frontend needs
   rule logic, it calls the API.
 - iPhone Safari is a first-class target: follow "Design and devices" in the spec.
 - For any rule or placement change, add tests with small hand-built drawers
-  (`tests/test_layout.py::tiny`). Use the sample fixture for whole-drawer behaviour.
+  (`tests/drawers.py::tiny`). Use the sample fixture for whole-drawer behaviour.
 - The sample fixture is written by `model.save`, and
   `test_save_keeps_the_stable_format` compares it byte for byte. Change it only on
   purpose, and keep it valid and made-up.
@@ -75,13 +77,13 @@ it that way. So `inventory/__init__.py` must stay standard-library only as well.
 
 ## Layout of the repo
 ```
-inventory/layout/           model, validate, suggest, edit (CLI and library), stdlib only
+inventory/layout/           model, validate, derive, ops (changes), suggest, edit (CLI); stdlib only
 inventory/api/              FastAPI app (app.py) and the drawer file reader (drawer.py)
 inventory/cli.py            the `inventory` command: serve, healthcheck, the layout tools
 inventory/config.py         settings from environment variables
 frontend/                   React, TypeScript and Vite; Node pinned in .nvmrc
 schema/drawer.schema.json   JSON Schema for drawer.json
-tests/                      pytest; fixtures/sample-drawer.json is made-up data
+tests/                      pytest; drawers.py builds tiny drawers; fixtures/sample-drawer.json is made-up
 tools/claude/               old Claude-chat helpers (claude.ai sheet, print canvas); delete with F9
 docs/                       spec, layout rules; reference/print/ is local only
 Dockerfile                  frontend build, uv builder, slim runtime (uid 1000 unless compose sets user:)

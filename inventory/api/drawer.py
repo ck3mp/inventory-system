@@ -24,10 +24,6 @@ from ..layout import model, validate
 
 State = Literal["ok", "invalid", "missing", "unreadable"]
 
-# What a badly hand-edited file can make the rules code trip over. Phase 3
-# makes validate.check report these as issues instead.
-_DATA_ERRORS = (KeyError, TypeError, AttributeError, ValueError, IndexError)
-
 
 @dataclass(frozen=True)
 class DrawerSnapshot:
@@ -49,22 +45,19 @@ class DrawerSnapshot:
 
     def summary(self) -> dict[str, Any] | None:
         """Counts for the health line and the placeholder page; None if the
-        document is too broken to count."""
-        if self.document is None:
+        document's shape is too broken to count."""
+        if self.document is None or validate.check_shape(self.document):
             return None
-        try:
-            dr = model.Drawer(self.document)
-            return {
-                "bins": len(self.document["bins"]),
-                "placed": len(dr.placed),
-                "unplaced": len(dr.unplaced),
-                "volume_used": dr.volume_used(),
-                "volume_total": dr.cols * dr.rows * dr.levels,
-                "free_cells": len(dr.free_cells()),
-                "grid": {"cols": dr.cols, "rows": dr.rows, "levels": dr.levels},
-            }
-        except _DATA_ERRORS:
-            return None
+        dr = model.Drawer(self.document)
+        return {
+            "bins": len(self.document["bins"]),
+            "placed": len(dr.placed),
+            "unplaced": len(dr.unplaced),
+            "volume_used": dr.volume_used(),
+            "volume_total": dr.cols * dr.rows * dr.levels,
+            "free_cells": len(dr.free_cells()),
+            "grid": {"cols": dr.cols, "rows": dr.rows, "levels": dr.levels},
+        }
 
     def describe(self) -> str:
         """One line for the log, e.g. `ok, 69 bins, 0 errors, 1 warning`."""
@@ -95,10 +88,6 @@ def read_drawer(path: Path) -> DrawerSnapshot:
     if not isinstance(document, dict):
         return DrawerSnapshot(path, "unreadable", now, etag, detail="Not a JSON object")
 
-    try:
-        issues = validate.check(document)
-    except _DATA_ERRORS as e:
-        detail = f"The rules check could not read this file ({type(e).__name__}: {e})"
-        return DrawerSnapshot(path, "invalid", now, etag, document, detail=detail)
+    issues = validate.check(document)  # reports a badly shaped file, never raises
     state: State = "invalid" if any(i.level == "error" for i in issues) else "ok"
     return DrawerSnapshot(path, state, now, etag, document, issues)

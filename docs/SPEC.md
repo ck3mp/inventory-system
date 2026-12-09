@@ -249,8 +249,8 @@ JavaScript bundle under about 200 KB gzipped.
 - Inline editing, saved straight away. Editable: name, short name, contents, keywords,
   compartments, usage, notes, category and size.
   - Size changes are checked like any other layout change.
-  - **Changing the category gives the bin a new code**, the next free one in the new
-    category. The old code goes into its previous codes.
+  - **Changing the category gives the bin a new code**, the next one in the new
+    category, never one used before. The old code goes into its previous codes.
 - Actions: Move, Remove from drawer (keep it with no home), Delete.
 
 ### F4. Find (search)
@@ -329,8 +329,8 @@ Phase 2 serves `/api/health` and `/api/drawer`, the latter with the document, th
 and a summary (bins, placed, free cells, volume) but not yet the derived data. Both read
 the file on every request.
 
-Endpoints are thin wrappers over library functions in `inventory/layout/` (a new
-`ops.py` for edits, `derive.py` for derived data). The command line uses the same
+Endpoints are thin wrappers over library functions in `inventory/layout/` (`ops.py` for
+edits, `derive.py` for derived data). The command line uses the same
 functions and must keep working, because Claude chats use it.
 
 ## Testing
@@ -355,8 +355,8 @@ Each phase is a branch and a PR. CI doesn't run on PRs, so the local checks are 
 |---|---|---|
 | 0 | Import | Done: the repo as the chat produced it, minus the data, renders and owner's name; public repo with the ruleset |
 | 1 | Tooling | Done: uv project, `inventory` package, lint cleanup, sample fixture, `DRAWER_FILE`, docs |
-| 2 | Pipeline | This PR: minimal API (`/api/health`, `/api/drawer`) and placeholder page, `inventory` command line, Dockerfile, compose files, CI, Dependabot, release 0.1.0. Then: deploy to the NAS and switch the live file over |
-| 3 | Rules library | `ops.py`, `derive.py` and the fixes listed below, each with tests |
+| 2 | Pipeline | Done: minimal API (`/api/health`, `/api/drawer`) and placeholder page, `inventory` command line, Dockerfile, compose files, CI, Dependabot, release 0.1.0, deployed to the NAS with the live file switched over |
+| 3 | Rules library | This PR: `ops.py`, `derive.py` and the fixes listed below, each with tests |
 | 4 | API | File store, watcher, live updates, ETags, backups, change log, every endpoint, API tests |
 | 5 | Design and shell | Mock-up approved, design tokens, desktop and iPhone layouts, manifest and icons, dark mode |
 | 6 | Read features | F1, F2, F3 (read-only), F4, F5. Release 0.2.0 |
@@ -364,22 +364,28 @@ Each phase is a branch and a PR. CI doesn't run on PRs, so the local checks are 
 | 8 | Print | F9, one-page checks, delete `tools/claude` |
 | 9 | 1.0 | End-to-end tests for the definition of done, iPhone check, NAS docs. Release 1.0.0 |
 
-Known problems in the rules library, fixed in phase 3:
-- `edit.py` reports errors by exiting (`SystemExit`); the library needs an error type that
-  names the bins in the way.
-- `validate.check` can crash instead of reporting on a hand-edited file (e.g. `size` given
-  as a string). Check the schema first and make the rule checks robust.
-- `edit set` writes any field, as text. Limit it to the F3 fields, and re-code on a
-  category change.
-- `model.save(atomic=True)` creates the file readable only by its owner, doesn't flush to
-  disk before renaming, and leaves the temporary file behind on error.
-- When moving a bin that sits on another, `suggest` doesn't count the newly exposed bin
-  underneath, so covering it again isn't penalised. Validity is unaffected; only the
-  ranking is.
-- "What to lift first" exists twice: `model.reach` ("Lift A, then B", even for two bins at
-  the same level) and the print renderer ("under W2 + W3"). One version goes in
-  `derive.py`, used by the app and the print pages.
-- `parse_at` and the print helpers assume the drawer is called `main` and is 20 × 10.
+Problems found in the rules library, all fixed in phase 3:
+- `edit.py` reported errors by exiting (`SystemExit`). `ops.py` raises typed errors
+  instead: `NotFound`, `Blocked` (with the bins to lift, in order), `Invalid` (with the
+  issues) and `EditError` for bad input. `edit.py` is now a thin command line over it.
+- `validate.check` could crash on a hand-edited file (e.g. `size` given as a string). It
+  now checks the file's shape first, with a standard-library mirror of the schema, and
+  never raises.
+- `edit set` wrote any field, as text. It now takes only the F3 fields, checks each value,
+  and re-codes the bin on a category change.
+- `model.save(atomic=True)` made the file readable only by its owner, didn't flush to disk
+  before renaming and left its temporary file behind on error. It now keeps the file's
+  permissions (0644 for a new file), syncs before renaming and cleans up.
+- When moving a bin that sits on another, `suggest` didn't count the bin it uncovered, so
+  covering it again wasn't penalised. It now scores spots as if the bin had gone.
+- "What to lift first" existed twice: `model.reach` ("Lift A, then B", even for two bins
+  at the same level) and the print renderer ("under W2 + W3"). Both also missed a bin on
+  the far end of a long bin lying across the target. `derive.lift_order` and
+  `derive.reach_text` replace them, for the app, the print pages and the tools.
+- `parse_at` and the print helpers assumed the drawer is called `main` and is 20 × 10.
+  They now read both from the data.
+- New codes could reuse a number still in `previous_codes`, so an old label could match a
+  new bin. New codes now skip every number used before.
 
 ## Not in v1
 

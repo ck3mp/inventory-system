@@ -8,6 +8,19 @@ All notable changes to this project are recorded here. The format follows
 
 ### Added
 
+- `inventory/layout/ops.py`: every change to the drawer (add, edit, move, slide under,
+  unplace, delete, renumber) as one library for the app and the command line. Each change
+  works on a copy, is checked against the rules, and comes with a summary and the steps to
+  do it by hand. Errors are typed and say what's in the way: `NotFound`, `Blocked` (the
+  bins to lift, in order), `Invalid` (the issues) and `EditError` for bad input.
+- `inventory/layout/derive.py`: what the app and the print pages need to know about each
+  bin (what it sits on and carries, what's above and below it, what to lift to reach it,
+  how much of it shows from above, its headroom), plus level views, free cells, volume
+  and counts.
+- The validator checks the file's shape against the schema before the rules, so a
+  hand-edited file gets a list of problems instead of a crash. `/api/drawer` lists those
+  problems (e.g. "size must be width, depth and height as positive whole numbers")
+  instead of only saying the file couldn't be read.
 - A "Synology NAS" section in the README: where the deployment lives, the account in
   `user:`, and why a data folder made over SMB isn't writable by the container until its
   owner gets the write bit (`chmod -R u+w data`). Synology notes are kept out of the
@@ -15,6 +28,15 @@ All notable changes to this project are recorded here. The format follows
 
 ### Changed
 
+- `python -m inventory.layout.edit` is a thin command line over `ops.py`. `set` takes only
+  the editable fields (name, short_name, contents, keywords, compartments, usage, notes,
+  category and size), checks each value, and gives the bin a new code when its category
+  changes, keeping the old one in `previous_codes`. Refused changes print
+  "Not saved. …" and exit 1.
+- Reach texts say "Lift A2 and A3" for bins that come off together, and
+  "Lift A4, then A3" only when one is under the other.
+- New codes skip numbers still listed in `previous_codes`, so an old label never matches
+  a different bin.
 - `docker-compose.yml` runs the app as your NAS account (`user: "1026:100"`, the first
   account on a Synology NAS), so the files it writes, such as the daily logs, stay
   editable over SMB and the other way round. The README no longer says to `chown` the
@@ -22,6 +44,18 @@ All notable changes to this project are recorded here. The format follows
 - The docs give the real path for Claude chats:
   `DRAWER_FILE=/Volumes/docker/inventory-system/data/drawer.json`. The switchover to the
   NAS is done.
+
+### Fixed
+
+- What to lift first now includes a bin on the far end of a long bin lying across the
+  one you want. The old print pages had the same gap.
+- `model.save(atomic=True)` keeps the file's permissions (0644 for a new file), syncs it
+  to disk before renaming, and no longer leaves its temporary file behind on error.
+- `suggest --move` counts the bins the moving bin was covering, so covering them again
+  costs points.
+- The edit tools and the old print helpers read the drawer's name and size from the data
+  instead of assuming `main` and 20 × 10. The sample drawer's print pages were drawn on a
+  20 × 10 frame.
 
 ## [0.1.0] - 2026-12-09
 

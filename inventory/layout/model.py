@@ -18,6 +18,7 @@ Standard library only, so it runs anywhere (chat sandboxes, CI, the app backend)
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import tempfile
@@ -81,11 +82,12 @@ class Drawer:
         self.tiers = {t["tier"]: t for t in data["usage_tiers"]}
         self.bins = {b["code"]: b for b in data["bins"]}
         self.placed: dict[str, Placed] = {}
+        first = default_drawer_id(data)
         for b in data["bins"]:
             p = b.get("placement")
-            if not p or p.get("drawer", self.id) != self.id:
+            if not p or p.get("drawer", first) != self.id:
                 continue
-            self.placed[b["code"]] = placed_from(b)
+            self.placed[b["code"]] = placed_from(b, self.id)
         self.unplaced = [b["code"] for b in data["bins"] if not b.get("placement")]
 
     # ---- relationships -------------------------------------------------
@@ -119,10 +121,13 @@ class Drawer:
         p = self.placed[code]
         return [c for c in self.below(code) if self.placed[c].top == p.z]
 
-    def top_view(self) -> dict[tuple[int, int], str]:
-        """Which bin you see in each floor cell, looking down."""
+    def top_view(self, skip: Iterable[str] = ()) -> dict[tuple[int, int], str]:
+        """Which bin you see in each floor cell, looking down, as if `skip` were gone."""
+        skip = set(skip)
         top: dict[tuple[int, int], str] = {}
         for c, p in self.placed.items():
+            if c in skip:
+                continue
             for cell in p.cells():
                 if cell not in top or self.placed[top[cell]].z < p.z:
                     top[cell] = c
@@ -134,11 +139,6 @@ class Drawer:
             used |= p.cells()
         return [(i, j) for i in range(self.cols) for j in range(self.rows) if (i, j) not in used]
 
-    def reach(self, code: str) -> str:
-        """Plain-English instruction for getting a bin out."""
-        a = self.above(code)
-        return "On top" if not a else "Lift " + ", then ".join(reversed(a))
-
     def tier_weight(self, code: str) -> float:
         u = self.bins[code].get("usage")
         return self.tiers[u]["weight"] if u in self.tiers else 0.0
@@ -147,7 +147,13 @@ class Drawer:
         return sum(p.w * p.d * p.h for p in self.placed.values())
 
 
-def placed_from(b: dict) -> Placed:
+def default_drawer_id(data: dict) -> str:
+    """The drawer a placement without a `drawer` field belongs to: the first one."""
+    drawer_id: str = data["drawers"][0]["id"]
+    return drawer_id
+
+
+def placed_from(b: dict, drawer_id: str) -> Placed:
     p = b["placement"]
     s = b["size"]
     w, d = (s["depth"], s["width"]) if p.get("rotated") else (s["width"], s["depth"])
@@ -159,9 +165,21 @@ def placed_from(b: dict) -> Placed:
         w,
         d,
         s["height"],
-        p.get("drawer", "main"),
+        p.get("drawer", drawer_id),
         b,
     )
+
+
+def parse_size(text: str) -> tuple[int, int, int]:
+    """`2x2x1` -> (width, depth, height); the multiplication sign works too.
+
+    Raises ValueError for anything else.
+    """
+    parts = text.lower().replace("\u00d7", "x").split("x")
+    if len(parts) != 3:
+        raise ValueError(f"size must be width x depth x height, e.g. 2x2x1, not {text!r}")
+    w, d, h = (int(v) for v in parts)
+    return w, d, h
 
 
 def load(path: str | os.PathLike[str] | None = None) -> dict:
@@ -182,24 +200,57 @@ def bin_sort_key(data: dict):
     return key
 
 
+NEW_FILE_MODE = 0o644
+
+
 def save(data: dict, path: str | os.PathLike[str] | None = None, atomic: bool = False) -> None:
     """Write with stable formatting (bins in code order, 2-space indent) so diffs stay small.
 
-    atomic=True writes a temp file and renames it over the original, which is what the app
-    backend should use. The default is a plain in-place write because some sandboxes (such as
-    Claude's link to your Mac) are not allowed to replace or delete files.
+    atomic=True writes a temp file next to the original, flushes it to disk and renames it
+    over the original, so a reader sees the old file or the new one, never half of each.
+    The new file keeps the old one's permissions (a new file gets rw-r--r--), and the temp
+    file is removed if anything fails. This is what the app backend uses. The default is a
+    plain in-place write because some sandboxes (such as Claude's link to your Mac) are not
+    allowed to replace or delete files.
     """
     data["bins"].sort(key=bin_sort_key(data))
     text = json.dumps(data, indent=2, ensure_ascii=False) + "\n"
     path = Path(path or default_path())
-    if atomic:
-        fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".drawer.", suffix=".json")
-        with os.fdopen(fd, "w", encoding="utf-8") as f:
-            f.write(text)
-        os.replace(tmp, path)
-    else:
+    if not atomic:
         with open(path, "w", encoding="utf-8") as f:
             f.write(text)
+        return
+    try:
+        mode = path.stat().st_mode & 0o777
+    except FileNotFoundError:
+        mode = NEW_FILE_MODE
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".drawer.", suffix=".json")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(text)
+            f.flush()
+            os.fsync(f.fileno())
+        os.chmod(tmp, mode)
+        os.replace(tmp, path)
+    except BaseException:
+        with contextlib.suppress(FileNotFoundError):
+            os.unlink(tmp)
+        raise
+    _fsync_dir(path.parent)
+
+
+def _fsync_dir(folder: Path) -> None:
+    """Flush the rename itself to disk. Best effort: some systems can't open a folder."""
+    try:
+        fd = os.open(folder, os.O_RDONLY)
+    except OSError:
+        return
+    try:
+        os.fsync(fd)
+    except OSError:
+        pass
+    finally:
+        os.close(fd)
 
 
 def span(a: int, b: int) -> str:
