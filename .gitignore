@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.DS_Store
+node_modules/
+dist/
+.env
+
+# Inventory data lives on the NAS (/data) and on the owner's Mac, never in git.
+data/
+# Reference renders of the real drawer; local only until the app's print pack replaces them.
+docs/reference/print/

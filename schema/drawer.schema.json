@@ -1,0 +1,264 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Gridfinity drawer inventory",
+  "description": "Source of truth for drawers, bins and where each bin sits. Stacking rules that a schema cannot express are checked by tools/layout/validate.py.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "drawers",
+    "categories",
+    "usage_tiers",
+    "bins"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "updated": {
+      "type": "string",
+      "format": "date"
+    },
+    "drawers": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "grid"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9-]+$"
+          },
+          "name": {
+            "type": "string"
+          },
+          "grid": {
+            "type": "object",
+            "required": [
+              "cols",
+              "rows",
+              "levels"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "cols": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "Gridfinity units, left to right"
+              },
+              "rows": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "Gridfinity units, front to back"
+              },
+              "levels": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "Height units available"
+              }
+            }
+          },
+          "notes": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "categories": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "fill"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Z]$",
+            "description": "Single letter, also the first letter of every code in the category"
+          },
+          "name": {
+            "type": "string"
+          },
+          "fill": {
+            "type": "string",
+            "pattern": "^#[0-9a-f]{6}$",
+            "description": "Pale fill used on maps"
+          },
+          "ink": {
+            "type": "string",
+            "pattern": "^#[0-9a-f]{6}$",
+            "description": "Darker accent for text or outlines"
+          }
+        }
+      }
+    },
+    "usage_tiers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "tier",
+          "name",
+          "weight"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "tier": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "name": {
+            "type": "string"
+          },
+          "weight": {
+            "type": "number",
+            "minimum": 0,
+            "description": "How strongly placement favours the front and the top"
+          }
+        }
+      }
+    },
+    "bins": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "code",
+          "name",
+          "category",
+          "size",
+          "placement"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "type": "string",
+            "pattern": "^[A-Z][0-9]+$"
+          },
+          "name": {
+            "type": "string",
+            "description": "Descriptive name shown in keys and lists"
+          },
+          "short_name": {
+            "type": "string",
+            "description": "About 15 characters, for small boxes on the map"
+          },
+          "contents": {
+            "type": "string",
+            "description": "What is inside, in a sentence"
+          },
+          "category": {
+            "type": "string",
+            "pattern": "^[A-Z]$"
+          },
+          "usage": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Usage tier; null only for empty spare bins"
+          },
+          "size": {
+            "type": "object",
+            "required": [
+              "width",
+              "depth",
+              "height"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "width": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "depth": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "height": {
+                "type": "integer",
+                "minimum": 1
+              }
+            }
+          },
+          "compartments": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1
+          },
+          "keywords": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Extra search terms, also listed in the A-Z"
+          },
+          "placement": {
+            "description": "Where the bin sits, or null when it has no home yet",
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "col",
+                  "row",
+                  "level",
+                  "rotated"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "drawer": {
+                    "type": "string",
+                    "default": "main"
+                  },
+                  "col": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "Left-most column the bin covers"
+                  },
+                  "row": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "Front-most row the bin covers"
+                  },
+                  "level": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "Height level of the bin's base; 1 is the drawer floor"
+                  },
+                  "rotated": {
+                    "type": "boolean",
+                    "description": "Turned 90 degrees, so width runs front to back"
+                  }
+                }
+              }
+            ]
+          },
+          "notes": {
+            "type": "string"
+          },
+          "previous_codes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    }
+  }
+}
