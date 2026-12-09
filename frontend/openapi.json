@@ -37,7 +37,7 @@
     "/api/drawer": {
       "get": {
         "summary": "Drawer",
-        "description": "The whole document, its issues, and everything derived from it: per bin what it\nsits on, what's above and below it, what to lift to reach it and how much shows;\nlevel views, free squares, volume and counts. The file is checked first, so an\noutside edit shows at once.",
+        "description": "The whole document, its issues, and everything derived from it: per bin what it\nsits on, what's above and below it, what to lift to reach it and how much shows;\nlevel views, free squares, volume and counts. The file is checked first, so an\noutside edit shows on the next request.",
         "operationId": "drawer_api_drawer_get",
         "parameters": [
           {
@@ -97,7 +97,7 @@
     "/api/events": {
       "get": {
         "summary": "Events",
-        "description": "Live updates, as server-sent events:\n\n- `ready` on connecting: `{\"etag\", \"state\"}`. Fetch the drawer again if the ETag\n  isn't the one you have; a dropped connection reconnects after 2 seconds.\n- `changed` whenever the drawer file changes: `{\"etag\", \"state\", \"source\", \"summary\",\n  \"at\"}`, where `source` is `app` or `outside` (a Claude chat, a hand edit) and\n  `summary` is the change log line for the app's own changes.\n- a `: ping` comment every 15 seconds, so proxies keep the connection open.",
+        "description": "Live updates, as server-sent events:\n\n- `ready` on connecting: `{\"etag\", \"state\"}`. Fetch the drawer again if the ETag\n  isn't the one you have; a dropped connection reconnects after 2 seconds.\n- `changed` when the app changes the drawer, with `source` `app` and `summary` the\n  change log line; or when a request notices an outside edit (a Claude chat, a hand\n  edit), with `source` `outside`. The file isn't watched, so an outside edit shows\n  once something asks for it, such as a page reload. Data: `{\"etag\", \"state\",\n  \"source\", \"summary\", \"at\"}`.\n- a `: ping` comment every 15 seconds, so proxies keep the connection open.",
         "operationId": "events_api_events_get",
         "responses": {
           "200": {

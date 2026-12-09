@@ -17,12 +17,13 @@ All notable changes to this project are recorded here. The format follows
 - `GET /api/drawer` includes everything derived from the drawer: per bin what it sits on,
   what's above and below it, what to lift to reach it and how much shows from above; level
   views, free squares, volume and counts.
-- Live updates at `/api/events`: a `changed` event whenever the drawer file changes,
-  whether the app changed it or a Claude chat did. The placeholder page uses it to update
-  its totals and show the last change.
-- The app keeps the drawer in memory and checks the file every `WATCH_INTERVAL_S` (1 s)
-  and on every request. It waits up to a second for a file caught half-written, and goes
-  read-only (423) while the file breaks the rules.
+- Live updates at `/api/events`: a `changed` event whenever the app changes the drawer,
+  so open pages update by themselves. The placeholder page uses it to update its totals
+  and show the last change.
+- The app keeps the drawer in memory and checks the file on every request, and never in
+  the background, so an idle app leaves the NAS alone. Reload the page to see a Claude
+  chat's edit. It waits up to a second for a file caught half-written, and goes read-only
+  (423) while the file breaks the rules.
 - Backups: before every change the app makes, and whenever it notices an outside edit,
   the previous version is copied to `data/backups/drawer-YYYY-MM-DDTHH-MM-SS.json`.
   They're kept for `BACKUP_RETENTION_DAYS` (365). `BACKUP_DIR` moves them.

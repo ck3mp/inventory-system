@@ -14,7 +14,7 @@ what to lift to reach any bin.
 
 **Status:** the drawer rules, the command-line tools and the web app's [API](#api) are
 done, and the app runs in Docker. For now its page shows whether the drawer file is valid
-and a few totals, and updates by itself when the file changes. Still to come: a drawer
+and a few totals, and updates by itself when the app changes the drawer. Still to come: a drawer
 map, search that tells you what to lift, adding and moving bins with suggestions, a
 printable pack, and a design that works on an iPhone. See [docs/SPEC.md](docs/SPEC.md)
 for the plan.
@@ -47,7 +47,7 @@ The log should show the file being found and checked:
 INFO    main      logging to /data/logs, one file per day, keeping 28 days
 INFO    main      inventory-system 0.1.0
 INFO    main      drawer file /data/drawer.json: ok, 36 bins, 0 errors, 1 warning
-INFO    main      checking it for outside edits every 1s; backups in /data/backups, kept 365 days
+INFO    main      backups in /data/backups, kept 365 days
 INFO    main      frontend: /app/static
 INFO    main      listening on http://0.0.0.0:8000
 ```
@@ -80,8 +80,9 @@ runs as an unprivileged user, and has a `HEALTHCHECK` that asks the app's `/api/
   [Synology NAS](#synology-nas).
 - **Editing over SMB.** Claude chats edit `drawer.json` with the command-line tools over a
   network share (see [Editing from a Claude chat](#editing-from-a-claude-chat)). The app
-  notices within a second, keeps a backup of the version it replaced, and updates open
-  pages.
+  doesn't watch the file, so an idle app leaves the NAS alone: it checks the file on every
+  request, so reload the page to see a chat's change. It keeps a backup of the version it
+  replaced.
 - **Port.** The app listens on 8000 inside the container, published as 8420.
 - **Host names.** Set `ALLOWED_HOSTS` to the names you reach the app by (for example
   `nas.local,192.168.1.10`) to block DNS-rebinding attacks from other websites. Blank
@@ -146,7 +147,6 @@ sets the ones you're likely to change; the image sets the paths.
 | `DRAWER_FILE` | `DATA_DIR`/drawer.json | The drawer file; overrides `DATA_DIR` |
 | `BACKUP_DIR` | `DATA_DIR`/backups | Dated backups; without `DATA_DIR`, a `backups` folder beside the drawer file |
 | `BACKUP_RETENTION_DAYS` | 365 | Backups older than this are deleted (minimum 1) |
-| `WATCH_INTERVAL_S` | 1 | How often, in seconds, the file is checked for outside edits |
 | `STATIC_DIR` | /app/static (image) | The built frontend; from source, `frontend/dist` if built |
 | `HOST` | 0.0.0.0 (image) | Address to listen on; 127.0.0.1 from source |
 | `PORT` | 8000 | Port to listen on |
@@ -173,8 +173,8 @@ the app copies the previous version to `data/backups`, named by the local time:
 `drawer-2026-12-09T18-41-05.json`. They are the only history, so include `data/` in the
 NAS's own backups. Backups older than `BACKUP_RETENTION_DAYS` (365) are deleted.
 
-To go back to one, copy it over `drawer.json`. The app picks it up within a second and
-keeps the version it replaced as a backup, so nothing is lost.
+To go back to one, copy it over `drawer.json` and reload the page. The app picks it up
+and keeps the version it replaced as a backup, so nothing is lost.
 
 ## Editing from a Claude chat
 
@@ -188,9 +188,9 @@ python3 -m inventory.layout.validate
 python3 -m inventory.layout.suggest --size 2x2x1 --usage 2 --category U
 ```
 
-The app notices the change within a second, keeps a backup of the version it replaced,
-and updates any open page. A change sent from a page that was loaded before the edit is
-refused as stale, so it can't undo what the chat did.
+The app doesn't watch the file; it checks it on every request, so reload the page to see
+the change. It keeps a backup of the version it replaced. A change sent from a page that
+was loaded before the edit is refused as stale, so it can't undo what the chat did.
 
 ## Finding a home for a new bin
 
@@ -215,7 +215,7 @@ command-line tools.
 |---|---|
 | `GET /api/health` | Version, and the drawer file's state |
 | `GET /api/drawer` | The drawer, its issues and everything worked out from it (what to lift, level views, free squares) |
-| `GET /api/events` | Live updates: `changed` whenever the file changes |
+| `GET /api/events` | Live updates: `changed` when the app changes the drawer |
 | `POST /api/bins` | Add a bin |
 | `PATCH /api/bins/{code}` | Edit a bin's name, contents, keywords, usage, category, size and so on |
 | `POST /api/bins/{code}/move` | Move a bin, or slide it under a top bin |

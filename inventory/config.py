@@ -52,16 +52,6 @@ def _env_int(name: str, default: int) -> int:
         raise ConfigError(f"{name} must be an integer, got {raw!r}") from e
 
 
-def _env_float(name: str, default: float) -> float:
-    raw = _env(name)
-    if raw is None:
-        return default
-    try:
-        return float(raw)
-    except ValueError as e:
-        raise ConfigError(f"{name} must be a number, got {raw!r}") from e
-
-
 def _env_port(name: str, default: int) -> int:
     port = _env_int(name, default)
     if not (1 <= port <= 65535):
@@ -91,7 +81,6 @@ class Config:
     log_retention_days: int = 28
     backup_dir: Path | None = None  # None: a backups folder beside the drawer file
     backup_retention_days: int = 365
-    watch_interval_s: float = 1.0  # how often the drawer file is checked for outside edits
 
     @property
     def backups(self) -> Path:
@@ -141,11 +130,6 @@ class Config:
             raise ConfigError(
                 f"BACKUP_RETENTION_DAYS must be at least 1, got {backup_retention_days}"
             )
-        watch_interval_s = _env_float("WATCH_INTERVAL_S", 1.0)
-        if not 0 < watch_interval_s <= 60:
-            raise ConfigError(
-                f"WATCH_INTERVAL_S must be more than 0 and at most 60, got {watch_interval_s:g}"
-            )
 
         return cls(
             drawer_file=drawer_file,
@@ -159,5 +143,4 @@ class Config:
             log_retention_days=log_retention_days,
             backup_dir=backup_dir,
             backup_retention_days=backup_retention_days,
-            watch_interval_s=watch_interval_s,
         )

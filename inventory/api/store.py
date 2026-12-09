@@ -2,19 +2,20 @@
 
 The app has one DrawerStore. It
 
-- reads the file at start, and again whenever its size, time or inode changes. The
-  API checks on every request, and the watcher every WATCH_INTERVAL_S, so live-update
-  subscribers hear about outside edits too;
+- reads the file at start, and again whenever its size, time or inode changes. That
+  is checked on every request and at no other time: nothing polls the file, so an idle
+  app leaves the NAS alone. An outside edit shows on the next request;
 - waits up to `settle_s` for a file it catches half-written, because the command line
   writes in place;
 - makes every change through inventory.layout.ops, and refuses it if the caller's
   ETag is stale or the file on disk already breaks the rules (read-only mode);
 - backs up the previous version before each change it saves, and whenever it notices
   an outside edit;
-- logs one line per change and tells live-update subscribers.
+- logs one line per change and tells live-update subscribers, about its own changes
+  and about any outside edit a request notices.
 
-Everything that reads or writes the file holds one lock, so the watcher and the API's
-worker threads never interleave.
+Everything that reads or writes the file holds one lock, so the API's worker threads
+never interleave.
 """
 
 from __future__ import annotations
@@ -268,15 +269,6 @@ class DrawerStore:
                 loop.call_soon_threadsafe(_offer, queue, event)
             except RuntimeError:  # that subscriber's event loop has closed
                 self._subscribers.pop(queue, None)
-
-    async def watch(self, interval_s: float) -> None:
-        """Check the file every `interval_s` until cancelled."""
-        while True:
-            await asyncio.sleep(interval_s)
-            try:
-                await asyncio.to_thread(self.refresh)
-            except Exception:
-                log.exception("checking the drawer file failed")
 
 
 def _offer(queue: asyncio.Queue[Event | None], event: Event | None) -> None:

@@ -145,12 +145,7 @@ def _serve(cfg: Config, reload: bool) -> int:
     log = logging.getLogger("main")
     log.info("inventory-system %s", __version__)
     log.info("drawer file %s: %s", cfg.drawer_file, read_drawer(cfg.drawer_file).describe())
-    log.info(
-        "checking it for outside edits every %gs; backups in %s, kept %d days",
-        cfg.watch_interval_s,
-        cfg.backups,
-        cfg.backup_retention_days,
-    )
+    log.info("backups in %s, kept %d days", cfg.backups, cfg.backup_retention_days)
     log.info("frontend: %s", cfg.static_dir or "not built, serving the API only")
     if cfg.allowed_hosts != ("*",):
         log.info("allowed hosts: %s", ", ".join(cfg.allowed_hosts))

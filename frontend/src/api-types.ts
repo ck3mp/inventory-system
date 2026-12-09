@@ -37,7 +37,7 @@ export interface paths {
          * @description The whole document, its issues, and everything derived from it: per bin what it
          *     sits on, what's above and below it, what to lift to reach it and how much shows;
          *     level views, free squares, volume and counts. The file is checked first, so an
-         *     outside edit shows at once.
+         *     outside edit shows on the next request.
          */
         get: operations["drawer_api_drawer_get"];
         put?: never;
@@ -61,9 +61,11 @@ export interface paths {
          *
          *     - `ready` on connecting: `{"etag", "state"}`. Fetch the drawer again if the ETag
          *       isn't the one you have; a dropped connection reconnects after 2 seconds.
-         *     - `changed` whenever the drawer file changes: `{"etag", "state", "source", "summary",
-         *       "at"}`, where `source` is `app` or `outside` (a Claude chat, a hand edit) and
-         *       `summary` is the change log line for the app's own changes.
+         *     - `changed` when the app changes the drawer, with `source` `app` and `summary` the
+         *       change log line; or when a request notices an outside edit (a Claude chat, a hand
+         *       edit), with `source` `outside`. The file isn't watched, so an outside edit shows
+         *       once something asks for it, such as a page reload. Data: `{"etag", "state",
+         *       "source", "summary", "at"}`.
          *     - a `: ping` comment every 15 seconds, so proxies keep the connection open.
          */
         get: operations["events_api_events_get"];

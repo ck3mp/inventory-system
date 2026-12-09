@@ -85,7 +85,7 @@ it that way. So `inventory/__init__.py` must stay standard-library only as well.
 ## Layout of the repo
 ```
 inventory/layout/           model, validate, derive, ops (changes), suggest, edit (CLI); stdlib only
-inventory/api/              FastAPI app: store.py (the file in memory, watcher, backups),
+inventory/api/              FastAPI app: store.py (the file in memory, backups),
                             routes.py, schemas.py (the API's models), errors.py, server.py
 inventory/cli.py            the `inventory` command: serve, healthcheck, the layout tools
 inventory/config.py         settings from environment variables

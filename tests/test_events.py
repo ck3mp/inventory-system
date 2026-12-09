@@ -13,6 +13,7 @@ import httpx2 as httpx
 import pytest
 import uvicorn
 
+from inventory.api import store as store_module
 from inventory.api.app import create_app
 from inventory.api.server import Server
 from inventory.config import Config
@@ -24,7 +25,8 @@ class Running:
     def __init__(self, tmp_path):
         self.drawer = tmp_path / "drawer.json"
         shutil.copy(FIXTURE, self.drawer)
-        app = create_app(Config(drawer_file=self.drawer, watch_interval_s=0.05))
+        app = create_app(Config(drawer_file=self.drawer))
+        self.store = app.state.store
         sock = socket.socket()
         sock.bind(("127.0.0.1", 0))
         self.base = f"http://127.0.0.1:{sock.getsockname()[1]}"
@@ -88,10 +90,11 @@ def test_live_updates_for_the_apps_changes_and_outside_edits(server):
             assert data["etag"] == r.json()["etag"]
 
             edit_outside(drawer, lambda d: bin_(d, "B1").update(usage=3))
+            now = c.get("/api/drawer").headers["etag"]  # a reload notices the edit
             name, data = next(received)
             assert name == "changed"
             assert data["source"] == "outside" and data["summary"] is None
-            assert data["etag"] == c.get("/api/drawer").headers["etag"].strip('"')
+            assert data["etag"] == now.strip('"')
     assert bin_(model.load(drawer), "B1")["usage"] == 3
 
 
@@ -101,8 +104,33 @@ def test_a_broken_outside_edit_is_announced_too(server):
         received = events(stream.iter_lines())
         assert next(received)[0] == "ready"
         drawer.write_text("{ not json", encoding="utf-8")  # stays broken, so it's reported
+        assert c.get("/api/health").json()["drawer"]["state"] == "unreadable"
         name, data = next(received)
         assert (name, data["state"], data["source"]) == ("changed", "unreadable", "outside")
+
+
+def test_an_idle_app_never_touches_the_file(server, monkeypatch):
+    """Nothing polls the drawer file, even with a page open, so the NAS can rest. An
+    outside edit shows when something asks for the drawer."""
+    checks = []
+    real = store_module.signature
+    monkeypatch.setattr(store_module, "signature", lambda p: checks.append(p) or real(p))
+    with (
+        httpx.Client(base_url=server.base, timeout=5) as c,
+        c.stream("GET", "/api/events") as stream,
+    ):
+        received = events(stream.iter_lines())
+        assert next(received)[0] == "ready"
+        before = server.store.snapshot.etag
+        edit_outside(server.drawer, lambda d: bin_(d, "B1").update(usage=2))  # a Claude chat
+        time.sleep(1.2)
+        assert checks == []
+        assert server.store.snapshot.etag == before
+        c.get("/api/drawer")  # the page is reloaded
+        assert checks
+        name, data = next(received)
+        assert (name, data["source"]) == ("changed", "outside")
+        assert data["etag"] != before
 
 
 def test_stopping_the_app_ends_open_streams_at_once(server):

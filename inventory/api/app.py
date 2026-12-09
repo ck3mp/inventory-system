@@ -8,10 +8,7 @@ subscribers.
 
 from __future__ import annotations
 
-import asyncio
-import contextlib
 import logging
-from collections.abc import AsyncIterator
 from pathlib import Path
 from typing import Any
 
@@ -47,25 +44,12 @@ def create_app(cfg: Config | None = None) -> FastAPI:
 
     store = DrawerStore(cfg.drawer_file, cfg.backups, retention_days=cfg.backup_retention_days)
 
-    @contextlib.asynccontextmanager
-    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-        # Requests check the file as well, but the watcher is what tells live-update
-        # subscribers about an outside edit.
-        watcher = asyncio.create_task(store.watch(cfg.watch_interval_s))
-        try:
-            yield
-        finally:
-            watcher.cancel()
-            with contextlib.suppress(asyncio.CancelledError):
-                await watcher
-
     app = FastAPI(
         title="Inventory",
         version=__version__,
         docs_url="/api/docs",
         openapi_url="/api/openapi.json",
         redoc_url=None,
-        lifespan=lifespan,
         # One schema per model, used by requests and responses alike, so the
         # frontend's generated types have plain names.
         separate_input_output_schemas=False,

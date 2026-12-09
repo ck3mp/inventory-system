@@ -27,8 +27,10 @@ iPhone: web first, but the phone must work properly.
    frontend calls the backend. Rules are never re-implemented in TypeScript. Instant
    feedback while placing a bin comes from the API's list of every valid spot (see F6).
 3. **The file can change underneath the app.** A Claude chat may edit `drawer.json` while
-   the app is running. The backend notices, reloads and rejects stale writes using an
-   ETag. The UI says when the data was reloaded.
+   the app is running. The backend checks the file on every request (it never polls, so
+   an idle app leaves the NAS alone), reloads it when it has changed and rejects stale
+   writes using an ETag. Open pages update by themselves after the app's own changes;
+   after a chat's edit, the owner reloads the page.
 4. **Invalid layouts can't be saved.** Every write is checked against the JSON schema and
    the layout rules first, and is refused with readable errors if anything fails.
 5. **Stable file format.** Save through `model.save(data, atomic=True)`: 2-space indent,
@@ -44,7 +46,7 @@ iPhone: web first, but the phone must work properly.
 - **Claude chats:** the NAS folder is shared over SMB and mounted on the Mac. Chats run
   the command line with `DRAWER_FILE` set to the mounted path:
   `DRAWER_FILE=/Volumes/docker/inventory-system/data/drawer.json python3 -m inventory.layout.edit …`.
-  The app picks the change up within a couple of seconds.
+  The app picks the change up on the next request: reload the page.
 - **Backups:** before every app write, and whenever the app notices an outside edit, the
   previous version is saved as `/data/backups/drawer-YYYY-MM-DDTHH-MM-SS.json`. Backups
   are kept for `BACKUP_RETENTION_DAYS` (365). They are the only history, so the NAS's own
@@ -157,15 +159,14 @@ with `--env-file` support as in smartthings-pushover. Blank means the default.
 | `STATIC_DIR` | `/app/static` in the image | The built frontend; outside the image, `frontend/dist` if built |
 | `HOST` | `0.0.0.0` in the image | Address to listen on; `127.0.0.1` outside the image |
 | `PORT` | 8000 | Port inside the container (published as 8420) |
-| `WATCH_INTERVAL_S` | 1 | How often the file is checked for outside edits |
 | `ALLOWED_HOSTS` | `*` | Host names the app answers to, e.g. `nas.local,192.168.1.10`; `localhost` always works |
 | `TZ` | UTC | Time zone for log times, backup names and `updated` |
 
-- **Watching the file:** the backend checks the file's size, time and inode every
-  `WATCH_INTERVAL_S`, and on every request, and compares a hash when they change. Polling works over SMB, on
-  Docker Desktop and on NAS folders, where file-change notifications are unreliable. A
-  file that fails to parse is retried for about a second before being reported, because
-  the command line writes in place and the app may catch it half-written.
+- **Checking the file:** on every request, and at no other time, the backend checks the
+  file's size, time and inode, and compares a hash when they change. Nothing polls the
+  file in the background, so an idle app doesn't keep the NAS busy. A file that fails to
+  parse is retried for about a second before being reported, because the command line
+  writes in place and the app may catch it half-written.
 - **Logging:** stdout plus daily files, as in smartthings-pushover. One line per change,
   e.g. `moved X4 to cols 10–11, rows 7–8, level 2`, and one when an outside edit is
   picked up.
@@ -349,8 +350,9 @@ apply:
 | 503 | `unavailable` | The file is missing, unreadable or not JSON; `status` is its state |
 
 `/api/events` sends `ready` on connecting (`{etag, state}`, with a 2-second reconnect
-delay), `changed` whenever the file changes (`{etag, state, source, summary, at}`, where
-`source` is `app` or `outside`), and a `: ping` comment every 15 seconds. When the app
+delay), `changed` when the app changes the drawer or a request notices an outside edit
+(`{etag, state, source, summary, at}`, where `source` is `app` or `outside`), and a
+`: ping` comment every 15 seconds. When the app
 stops, open streams end at once, and browsers reconnect to the next container.
 
 The OpenAPI description is at `/api/openapi.json`, with interactive docs at `/api/docs`.
@@ -385,7 +387,7 @@ Each phase is a branch and a PR. CI doesn't run on PRs, so the local checks are 
 | 1 | Tooling | Done: uv project, `inventory` package, lint cleanup, sample fixture, `DRAWER_FILE`, docs |
 | 2 | Pipeline | Done: minimal API (`/api/health`, `/api/drawer`) and placeholder page, `inventory` command line, Dockerfile, compose files, CI, Dependabot, release 0.1.0, deployed to the NAS with the live file switched over |
 | 3 | Rules library | Done: `ops.py`, `derive.py` and the fixes listed below, each with tests |
-| 4 | API | This PR: file store, watcher, live updates, ETags, backups, change log, every endpoint, API tests, generated TypeScript types |
+| 4 | API | This PR: file store (checked on each request, never polled), live updates for the app's own changes, ETags, backups, change log, every endpoint, API tests, generated TypeScript types |
 | 5 | Design and shell | Mock-up approved, design tokens, desktop and iPhone layouts, manifest and icons, dark mode |
 | 6 | Read features | F1, F2, F3 (read-only), F4, F5. Release 0.2.0 |
 | 7 | Edit features | F3 editing, F6, F7, F8, F10 |

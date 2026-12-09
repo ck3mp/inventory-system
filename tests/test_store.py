@@ -204,7 +204,7 @@ def test_a_stale_etag_is_refused(path):
 def test_an_outside_edit_makes_an_old_etag_stale_at_once(path):
     s = store_for(path)
     seen = s.snapshot.etag
-    edit_outside(path, set_usage("B1", 2))  # the watcher hasn't run yet
+    edit_outside(path, set_usage("B1", 2))  # nothing has asked for the drawer since
     with pytest.raises(Stale) as e:
         s.apply(lambda d: ops.update_bin(d, "B1", {"usage": 3}), if_match=seen)
     assert e.value.etag != seen
@@ -302,18 +302,14 @@ def test_old_backups_are_removed_and_nothing_else(path, caplog):
 # ---- live updates -------------------------------------------------------------------------
 
 
-def test_the_watcher_announces_outside_edits(path):
+def test_an_outside_edit_that_a_request_notices_is_announced(path):
     s = store_for(path)
 
     async def scenario():
         queue = s.subscribe()
-        watcher = asyncio.create_task(s.watch(0.02))
-        try:
-            await asyncio.to_thread(edit_outside, path, set_usage("B1", 2))
-            return await asyncio.wait_for(queue.get(), 2)
-        finally:
-            watcher.cancel()
-            s.unsubscribe(queue)
+        await asyncio.to_thread(edit_outside, path, set_usage("B1", 2))
+        await asyncio.to_thread(s.current)  # what every request does first
+        return await asyncio.wait_for(queue.get(), 1)
 
     event = asyncio.run(scenario())
     assert (event.source, event.summary, event.state) == ("outside", None, "ok")

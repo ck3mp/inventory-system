@@ -8,7 +8,10 @@ export type * from './api-types'
 
 export type DrawerState = DrawerStatus['state']
 
-/** Sent on /api/events whenever the drawer file changes. */
+/**
+ * Sent on /api/events when the app changes the drawer, or when a request notices an
+ * outside edit. The file isn't watched, so a Claude chat's edit shows on a reload.
+ */
 export interface DrawerChanged {
   etag: string | null
   state: DrawerState
@@ -26,9 +29,9 @@ export async function getHealth(signal?: AbortSignal): Promise<Health> {
 }
 
 /**
- * Calls `onChange` whenever the drawer file changes, and after a lost connection comes
- * back (changes may have been missed). Returns a function that stops listening.
- * The browser reconnects by itself; iOS drops the connection in the background.
+ * Calls `onChange` when the drawer changes (see DrawerChanged), and after a lost
+ * connection comes back, in case changes were missed. Returns a function that stops
+ * listening. The browser reconnects by itself; iOS drops the connection in the background.
  */
 export function watchDrawer(onChange: (event: DrawerChanged | null) => void): () => void {
   if (typeof EventSource === 'undefined') return () => {}
