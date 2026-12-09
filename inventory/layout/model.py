@@ -1,4 +1,8 @@
-"""Load, query and save the drawer data in data/drawer.json.
+"""Load, query and save the drawer data in drawer.json.
+
+The file is data, not code, and is never committed. Its path comes from the
+DRAWER_FILE environment variable; without it, `data/drawer.json` in the
+checkout is used (the folder git ignores).
 
 Coordinates in the file are 1-based and human friendly:
   col   1..cols    left to right, looking down into the drawer from the front
@@ -11,22 +15,31 @@ sits. `placement.rotated` turns it 90 degrees, swapping width and depth.
 
 Standard library only, so it runs anywhere (chat sandboxes, CI, the app backend).
 """
+
 from __future__ import annotations
 
 import json
 import os
 import tempfile
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Iterable
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_PATH = REPO_ROOT / "data" / "drawer.json"
+DRAWER_FILE_ENV = "DRAWER_FILE"
+
+
+def default_path() -> Path:
+    """DRAWER_FILE if set (e.g. the NAS share mounted on a Mac), else data/drawer.json."""
+    env = os.environ.get(DRAWER_FILE_ENV, "").strip()
+    return Path(env).expanduser() if env else DEFAULT_PATH
 
 
 @dataclass
 class Placed:
     """A bin as it sits in a drawer, in 0-based cells."""
+
     code: str
     x: int
     y: int
@@ -38,7 +51,9 @@ class Placed:
     bin: dict = field(repr=False)
 
     def cells(self) -> set[tuple[int, int]]:
-        return {(i, j) for i in range(self.x, self.x + self.w) for j in range(self.y, self.y + self.d)}
+        return {
+            (i, j) for i in range(self.x, self.x + self.w) for j in range(self.y, self.y + self.d)
+        }
 
     def voxels(self) -> Iterable[tuple[int, int, int]]:
         for i in range(self.x, self.x + self.w):
@@ -87,13 +102,17 @@ class Drawer:
     def above(self, code: str) -> list[str]:
         """Bins stacked over any part of this bin, lowest first."""
         p = self.placed[code]
-        out = [c for c, o in self.placed.items() if c != code and o.z > p.z and o.cells() & p.cells()]
+        out = [
+            c for c, o in self.placed.items() if c != code and o.z > p.z and o.cells() & p.cells()
+        ]
         return sorted(out, key=lambda c: self.placed[c].z)
 
     def below(self, code: str) -> list[str]:
         """Bins under any part of this bin, highest first."""
         p = self.placed[code]
-        out = [c for c, o in self.placed.items() if c != code and o.z < p.z and o.cells() & p.cells()]
+        out = [
+            c for c, o in self.placed.items() if c != code and o.z < p.z and o.cells() & p.cells()
+        ]
         return sorted(out, key=lambda c: -self.placed[c].z)
 
     def sits_on(self, code: str) -> list[str]:
@@ -132,26 +151,39 @@ def placed_from(b: dict) -> Placed:
     p = b["placement"]
     s = b["size"]
     w, d = (s["depth"], s["width"]) if p.get("rotated") else (s["width"], s["depth"])
-    return Placed(b["code"], p["col"] - 1, p["row"] - 1, p["level"] - 1, w, d, s["height"], p.get("drawer", "main"), b)
+    return Placed(
+        b["code"],
+        p["col"] - 1,
+        p["row"] - 1,
+        p["level"] - 1,
+        w,
+        d,
+        s["height"],
+        p.get("drawer", "main"),
+        b,
+    )
 
 
-def load(path: str | os.PathLike = DEFAULT_PATH) -> dict:
-    with open(path, encoding="utf-8") as f:
-        return json.load(f)
+def load(path: str | os.PathLike[str] | None = None) -> dict:
+    with open(path or default_path(), encoding="utf-8") as f:
+        data: dict = json.load(f)
+    return data
 
 
 def bin_sort_key(data: dict):
     order = [c["id"] for c in data["categories"]]
+
     def key(b):
         code = b["code"]
         cat = code[0]
         num = int(code[1:]) if code[1:].isdigit() else 10**6
         return (order.index(cat) if cat in order else 99, num, code)
+
     return key
 
 
-def save(data: dict, path: str | os.PathLike = DEFAULT_PATH, atomic: bool = False) -> None:
-    """Write with stable formatting (bins in code order, 2-space indent) so git diffs stay small.
+def save(data: dict, path: str | os.PathLike[str] | None = None, atomic: bool = False) -> None:
+    """Write with stable formatting (bins in code order, 2-space indent) so diffs stay small.
 
     atomic=True writes a temp file and renames it over the original, which is what the app
     backend should use. The default is a plain in-place write because some sandboxes (such as
@@ -159,7 +191,7 @@ def save(data: dict, path: str | os.PathLike = DEFAULT_PATH, atomic: bool = Fals
     """
     data["bins"].sort(key=bin_sort_key(data))
     text = json.dumps(data, indent=2, ensure_ascii=False) + "\n"
-    path = Path(path)
+    path = Path(path or default_path())
     if atomic:
         fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".drawer.", suffix=".json")
         with os.fdopen(fd, "w", encoding="utf-8") as f:

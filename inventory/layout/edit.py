@@ -1,30 +1,30 @@
-"""Make a change to data/drawer.json, check it, and only save it if the drawer is still valid.
+"""Make a change to drawer.json, check it, and only save it if the drawer is still valid.
 
 Usage (from the repo root):
-    python -m tools.layout.edit add --name "USB-C cables" --short "USB-C cables" \
+    python -m inventory.layout.edit add --name "USB-C cables" --short "USB-C cables" \
         --contents "Short USB-C to USB-C cables" --category U --size 2x2x1 --usage 2 \
         [--keywords "cables,USB-C"] [--at 7,3,3[,r]] [--slide-under T2] [--code U12]
-    python -m tools.layout.edit move X4 --at 10,7,1            # col,row,level[,r]  r = turned 90°
-    python -m tools.layout.edit move X4 --slide-under E5
-    python -m tools.layout.edit unplace X4                      # keep the bin, mark it as having no home
-    python -m tools.layout.edit delete X4                       # the bin no longer exists
-    python -m tools.layout.edit set X1 usage=3 notes="Moved to a smaller bin"
-    python -m tools.layout.edit renumber                        # codes by position, old codes kept in previous_codes
+    python -m inventory.layout.edit move X4 --at 10,7,1   # col,row,level[,r]; r = turned 90°
+    python -m inventory.layout.edit move X4 --slide-under E5
+    python -m inventory.layout.edit unplace X4            # keep the bin, with no home
+    python -m inventory.layout.edit delete X4             # the bin no longer exists
+    python -m inventory.layout.edit set X1 usage=3 notes="Moved to a smaller bin"
+    python -m inventory.layout.edit renumber              # old codes kept in previous_codes
     add --dry-run to any command to see the result without saving.
+
+It edits --file, else DRAWER_FILE, else data/drawer.json in the checkout.
 
 --slide-under CODE: the bin takes CODE's place and CODE goes back on top of it, one bin
 height higher. CODE must be a top bin with the same footprint.
 """
+
 from __future__ import annotations
 
 import argparse
 import datetime as dt
 import sys
 
-try:
-    from . import model, validate
-except ImportError:
-    import model, validate  # type: ignore
+from . import model, validate
 
 
 def bins_by_code(data: dict) -> dict:
@@ -32,7 +32,9 @@ def bins_by_code(data: dict) -> dict:
 
 
 def next_code(data: dict, cat: str) -> str:
-    nums = [int(b["code"][1:]) for b in data["bins"] if b["code"][0] == cat and b["code"][1:].isdigit()]
+    nums = [
+        int(b["code"][1:]) for b in data["bins"] if b["code"][0] == cat and b["code"][1:].isdigit()
+    ]
     return f"{cat}{max(nums, default=0) + 1}"
 
 
@@ -58,9 +60,18 @@ def slide_under(data: dict, code: str, target: str) -> None:
     elif (s["depth"], s["width"]) == (t.w, t.d):
         rotated = True
     else:
-        raise SystemExit(f"{code} is {s['width']}x{s['depth']} but {target} covers {t.w}x{t.d}; footprints must match")
+        raise SystemExit(
+            f"{code} is {s['width']}x{s['depth']} but {target} covers {t.w}x{t.d}; "
+            "footprints must match"
+        )
     tp = bins_by_code(data)[target]["placement"]
-    b["placement"] = {"drawer": tp.get("drawer", "main"), "col": tp["col"], "row": tp["row"], "level": tp["level"], "rotated": rotated}
+    b["placement"] = {
+        "drawer": tp.get("drawer", "main"),
+        "col": tp["col"],
+        "row": tp["row"],
+        "level": tp["level"],
+        "rotated": rotated,
+    }
     tp["level"] += s["height"]
 
 
@@ -70,9 +81,11 @@ def renumber(data: dict) -> dict[str, str]:
     mapping: dict[str, str] = {}
     for cat in order:
         group = [b for b in data["bins"] if b["category"] == cat]
+
         def key(b):
             p = b.get("placement")
             return (0, p["row"], p["col"], p["level"]) if p else (1, 0, 0, 0)
+
         for n, b in enumerate(sorted(group, key=key), 1):
             mapping[b["code"]] = f"{cat}{n}"
     for b in data["bins"]:
@@ -85,7 +98,7 @@ def renumber(data: dict) -> dict[str, str]:
     return {o: n for o, n in mapping.items() if o != n}
 
 
-def coerce(field: str, value: str):
+def coerce(field: str, value: str) -> int | list[str] | str | None:
     if field in ("usage", "compartments"):
         return None if value.lower() in ("", "none", "null") else int(value)
     if field == "keywords":
@@ -94,15 +107,19 @@ def coerce(field: str, value: str):
 
 
 def main(argv: list[str]) -> int:
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--file", default=str(model.DEFAULT_PATH))
+    ap = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    ap.add_argument("--file", help="drawer.json to edit (default: DRAWER_FILE, else data/)")
     ap.add_argument("--dry-run", action="store_true")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     a_add = sub.add_parser("add")
     a_add.add_argument("--code")
     a_add.add_argument("--name", required=True)
-    a_add.add_argument("--short", help="short label for small boxes on the map (about 15 characters)")
+    a_add.add_argument(
+        "--short", help="short label for small boxes on the map (about 15 characters)"
+    )
     a_add.add_argument("--contents", default="")
     a_add.add_argument("--category", required=True)
     a_add.add_argument("--size", required=True, help="width x depth x height, e.g. 2x2x1")
@@ -120,9 +137,13 @@ def main(argv: list[str]) -> int:
     g.add_argument("--at")
     g.add_argument("--slide-under")
 
-    a_un = sub.add_parser("unplace"); a_un.add_argument("code")
-    a_del = sub.add_parser("delete"); a_del.add_argument("code")
-    a_set = sub.add_parser("set"); a_set.add_argument("code"); a_set.add_argument("pairs", nargs="+", help="field=value")
+    a_un = sub.add_parser("unplace")
+    a_un.add_argument("code")
+    a_del = sub.add_parser("delete")
+    a_del.add_argument("code")
+    a_set = sub.add_parser("set")
+    a_set.add_argument("code")
+    a_set.add_argument("pairs", nargs="+", help="field=value")
     sub.add_parser("renumber")
 
     a = ap.parse_args(argv[1:])
@@ -134,11 +155,22 @@ def main(argv: list[str]) -> int:
         code = a.code or next_code(data, a.category)
         if code in codes:
             raise SystemExit(f"{code} already exists")
-        w, d, h = (int(v) for v in a.size.lower().replace("×", "x").split("x"))
-        b = {"code": code, "name": a.name, "short_name": a.short or a.name[:16], "contents": a.contents,
-             "category": a.category, "usage": a.usage, "size": {"width": w, "depth": d, "height": h},
-             "compartments": a.compartments, "keywords": coerce("keywords", a.keywords),
-             "placement": parse_at(a.at) if a.at else None, "notes": a.notes, "previous_codes": []}
+        # Accept the multiplication sign as well as a plain x.
+        w, d, h = (int(v) for v in a.size.lower().replace("\u00d7", "x").split("x"))
+        b = {
+            "code": code,
+            "name": a.name,
+            "short_name": a.short or a.name[:16],
+            "contents": a.contents,
+            "category": a.category,
+            "usage": a.usage,
+            "size": {"width": w, "depth": d, "height": h},
+            "compartments": a.compartments,
+            "keywords": coerce("keywords", a.keywords),
+            "placement": parse_at(a.at) if a.at else None,
+            "notes": a.notes,
+            "previous_codes": [],
+        }
         data["bins"].append(b)
         if a.slide_under:
             slide_under(data, code, a.slide_under)
@@ -148,7 +180,9 @@ def main(argv: list[str]) -> int:
             raise SystemExit(f"no bin {a.code}")
         dr = model.Drawer(data)
         if a.code in dr.placed and dr.above(a.code):
-            raise SystemExit(f"{a.code} has {', '.join(dr.above(a.code))} on top of it; move those first")
+            raise SystemExit(
+                f"{a.code} has {', '.join(dr.above(a.code))} on top of it; move those first"
+            )
         if a.at:
             codes[a.code]["placement"] = parse_at(a.at)
         else:
@@ -160,7 +194,9 @@ def main(argv: list[str]) -> int:
             raise SystemExit(f"no bin {a.code}")
         dr = model.Drawer(data)
         if a.code in dr.placed and dr.above(a.code):
-            raise SystemExit(f"{a.code} has {', '.join(dr.above(a.code))} on top of it; move those first")
+            raise SystemExit(
+                f"{a.code} has {', '.join(dr.above(a.code))} on top of it; move those first"
+            )
         if a.cmd == "unplace":
             codes[a.code]["placement"] = None
         else:
@@ -175,7 +211,9 @@ def main(argv: list[str]) -> int:
         msg = f"updated {a.code}"
     elif a.cmd == "renumber":
         changed = renumber(data)
-        msg = "renumbered: " + (", ".join(f"{o}->{n}" for o, n in changed.items()) or "nothing changed")
+        msg = "renumbered: " + (
+            ", ".join(f"{o}->{n}" for o, n in changed.items()) or "nothing changed"
+        )
 
     issues = validate.check(data)
     errors = [i for i in issues if i.level == "error"]

@@ -1,7 +1,9 @@
-"""Check data/drawer.json against the drawer rules.
+"""Check drawer.json against the drawer rules.
 
 Usage:
-    python -m tools.layout.validate [path/to/drawer.json]
+    python -m inventory.layout.validate [path/to/drawer.json]
+
+Without a path it checks DRAWER_FILE, or data/drawer.json in the checkout.
 
 Exits 0 when the layout is valid, 1 when there are errors. Warnings (such as
 bins with no home yet) never fail the check.
@@ -15,15 +17,13 @@ The rules are written up in docs/LAYOUT_RULES.md. In short:
      full depth of the lower bin, so the upper bin rests on two opposite edges of that
      bin's stacking lip instead of hanging into its hollow middle.
 """
+
 from __future__ import annotations
 
 import sys
 from dataclasses import dataclass
 
-try:
-    from . import model
-except ImportError:  # run as a plain script
-    import model  # type: ignore
+from . import model
 
 
 @dataclass
@@ -50,10 +50,18 @@ def check(data: dict) -> list[Issue]:
         if b.get("category") not in cats:
             issues.append(Issue("error", c, f"unknown category {b.get('category')!r}"))
         if not c.startswith(str(b.get("category", ""))):
-            issues.append(Issue("warning", c, f"code does not start with its category letter {b.get('category')!r}"))
+            issues.append(
+                Issue(
+                    "warning",
+                    c,
+                    f"code does not start with its category letter {b.get('category')!r}",
+                )
+            )
         s = b.get("size") or {}
-        if not all(isinstance(s.get(k), int) and s.get(k) > 0 for k in ("width", "depth", "height")):
-            issues.append(Issue("error", c, "size needs positive whole-number width, depth and height"))
+        if not all(_positive_int(s.get(k)) for k in ("width", "depth", "height")):
+            issues.append(
+                Issue("error", c, "size needs positive whole-number width, depth and height")
+            )
             continue
         if b.get("usage") not in tiers and b.get("category") != "Z":
             issues.append(Issue("error", c, f"usage must be one of {sorted(tiers)}"))
@@ -71,16 +79,35 @@ def check(data: dict) -> list[Issue]:
     return issues
 
 
+def _positive_int(v: object) -> bool:
+    return isinstance(v, int) and v > 0
+
+
 def check_drawer(dr: model.Drawer) -> list[Issue]:
     issues: list[Issue] = []
     occ: dict[tuple[int, int, int], str] = {}
     for c, p in dr.placed.items():
-        if p.x < 0 or p.y < 0 or p.z < 0 or p.x + p.w > dr.cols or p.y + p.d > dr.rows or p.z + p.h > dr.levels:
-            issues.append(Issue("error", c, f"outside the drawer ({dr.cols} x {dr.rows} x {dr.levels})"))
+        if (
+            p.x < 0
+            or p.y < 0
+            or p.z < 0
+            or p.x + p.w > dr.cols
+            or p.y + p.d > dr.rows
+            or p.z + p.h > dr.levels
+        ):
+            issues.append(
+                Issue("error", c, f"outside the drawer ({dr.cols} x {dr.rows} x {dr.levels})")
+            )
             continue
         for v in p.voxels():
             if v in occ:
-                issues.append(Issue("error", c, f"overlaps {occ[v]} at col {v[0]+1}, row {v[1]+1}, level {v[2]+1}"))
+                issues.append(
+                    Issue(
+                        "error",
+                        c,
+                        f"overlaps {occ[v]} at col {v[0] + 1}, row {v[1] + 1}, level {v[2] + 1}",
+                    )
+                )
                 break
             occ[v] = c
     if any(i.level == "error" for i in issues):
@@ -89,10 +116,16 @@ def check_drawer(dr: model.Drawer) -> list[Issue]:
         if p.z == 0:
             continue
         under: set[str] = set()
-        for (i, j) in p.cells():
+        for i, j in p.cells():
             u = occ.get((i, j, p.z - 1))
             if u is None:
-                issues.append(Issue("error", c, f"not supported at col {i+1}, row {j+1} (nothing directly below)"))
+                issues.append(
+                    Issue(
+                        "error",
+                        c,
+                        f"not supported at col {i + 1}, row {j + 1} (nothing directly below)",
+                    )
+                )
                 break
             under.add(u)
         for u in sorted(under):
@@ -101,21 +134,30 @@ def check_drawer(dr: model.Drawer) -> list[Issue]:
             spans_w = len({i for i, _ in ov}) == lb.w
             spans_d = len({j for _, j in ov}) == lb.d
             if not (spans_w or spans_d):
-                issues.append(Issue("error", c, f"sits on part of {u} without spanning it edge to edge, so it could tip into {u}"))
+                issues.append(
+                    Issue(
+                        "error",
+                        c,
+                        f"sits on part of {u} without spanning it edge to edge, "
+                        f"so it could tip into {u}",
+                    )
+                )
     return issues
 
 
 def main(argv: list[str]) -> int:
-    path = argv[1] if len(argv) > 1 else model.DEFAULT_PATH
-    data = model.load(path)
+    data = model.load(argv[1] if len(argv) > 1 else None)
     issues = check(data)
     for i in issues:
         print(i)
     errors = [i for i in issues if i.level == "error"]
     dr = model.Drawer(data)
     total = dr.cols * dr.rows * dr.levels
-    print(f"{len(data['bins'])} bins, {len(dr.placed)} placed, {len(dr.unplaced)} without a home; "
-          f"{dr.volume_used()}/{total} cube units used; {len(errors)} errors, {len(issues) - len(errors)} warnings")
+    print(
+        f"{len(data['bins'])} bins, {len(dr.placed)} placed, {len(dr.unplaced)} without a home; "
+        f"{dr.volume_used()}/{total} cube units used; "
+        f"{len(errors)} errors, {len(issues) - len(errors)} warnings"
+    )
     return 1 if errors else 0
 
 

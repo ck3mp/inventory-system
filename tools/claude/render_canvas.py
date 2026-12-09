@@ -11,14 +11,14 @@ import argparse, html, json, math, os, sys
 from pathlib import Path
 
 try:
-    from tools.layout import model
+    from inventory.layout import model
 except ImportError:
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-    from tools.layout import model
+    from inventory.layout import model
 
 ap = argparse.ArgumentParser()
 ap.add_argument("out_dir")
-ap.add_argument("--file", default=str(model.DEFAULT_PATH))
+ap.add_argument("--file", default=str(model.default_path()))
 ap.add_argument("--plain", action="store_true", help="also write plain .html copies that open in any browser")
 ARGS = ap.parse_args()
 DATA = model.load(ARGS.file)

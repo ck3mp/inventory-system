@@ -1,0 +1,58 @@
+[project]
+name = "inventory-system"
+version = "0.1.0"
+description = "Where everything is in a stacked Gridfinity drawer, and what to lift to get it."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.12"
+authors = [{ name = "ck3mp" }]
+# inventory.layout is standard library only, so Claude chats can run it from a
+# plain checkout. The web app's dependencies arrive with the backend.
+dependencies = []
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0",
+    "ruff>=0.6",
+    "mypy>=1.11",
+    # tests/test_schema.py checks fixtures against schema/drawer.schema.json.
+    "jsonschema>=4",
+]
+
+[build-system]
+requires = ["uv_build>=0.8.0,<0.13.0"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "inventory"
+module-root = ""
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+# Claude-chat helpers kept as they are until the app's print pack replaces them.
+extend-exclude = ["tools/claude"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "BLE", "SIM", "RUF"]
+ignore = [
+    "RUF012",  # mutable class attributes; dataclasses handle this
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["E501"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = false
+warn_unused_ignores = true
+warn_redundant_casts = true
+warn_return_any = true
+no_implicit_optional = true
+check_untyped_defs = true
+ignore_missing_imports = true
+packages = ["inventory"]

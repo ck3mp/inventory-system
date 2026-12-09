@@ -1,52 +1,108 @@
 # CLAUDE.md
 
-Inventory system for a stacked Gridfinity drawer. It's a web app to be built in this repo
-(see `docs/SPEC.md`). Data and layout rules are already done.
+Checks: `uv run pytest -q`, `uv run ruff check .`, `uv run ruff format --check .`,
+`uv run mypy`. The frontend's checks join these once `frontend/` exists.
+
+Inventory system for a stacked Gridfinity drawer: a web app being built in this repo and
+deployed with Docker to the owner's NAS. The layout rules are done. `docs/SPEC.md` has
+what to build, the decisions behind it and the phase plan.
 
 ## Read first
-- `docs/SPEC.md`: what to build, the API and the definition of done.
+- `docs/SPEC.md`: what to build, the API, the design and iPhone requirements, the plan and
+  the definition of done.
 - `docs/LAYOUT_RULES.md`: coordinates, stacking rules, placement scoring and codes.
-- `docs/reference/print/*.png`: how the maps and print pages should look.
+- `docs/reference/print/*.png`: how the maps and print pages should look. These are local
+  only (they show the real drawer, so git ignores them); a fresh clone doesn't have them.
 
-## Source of truth
-`data/drawer.json`, checked against `schema/drawer.schema.json` plus the rules in
-`tools/layout/validate.py`. The owner also edits it from Claude chats, so:
+## The drawer file is data
+The repo is public, and the live `drawer.json` never goes into it:
+- Never commit `drawer.json`, or anything made from it (renders, screenshots, copied
+  test data). Tests and demos use the made-up `tests/fixtures/sample-drawer.json`.
+- **Where it lives:** `/data/drawer.json` on the NAS in production. On the Mac it's
+  `data/drawer.json` (git-ignored) until the first NAS deployment.
+- **How tools find it:** `--file`, else the `DRAWER_FILE` environment variable, else
+  `data/drawer.json` in the checkout.
+- **Claude chats** edit the NAS copy over SMB, e.g.
+  `DRAWER_FILE=/Volumes/inventory/drawer.json python -m inventory.layout.edit …`.
 - Never change its structure without bumping `schema_version` and updating the schema, the
   tools and the tests together.
-- Save it only through `tools.layout.model.save` so the formatting stays stable.
-- Never commit a `drawer.json` that fails `python -m tools.layout.validate`.
+- Save it only through `inventory.layout.model.save`, so the formatting stays stable.
+- Never save a `drawer.json` that fails `python -m inventory.layout.validate`.
 
 ## Commands
 ```bash
-python -m tools.layout.validate                      # check the drawer (exit 1 on errors)
-python -m tools.layout.suggest --size 2x2x1 --usage 2 --category U
-python -m tools.layout.suggest --move X4
-python -m tools.layout.edit --dry-run add --name "USB-C cables" --category U --size 2x2x1 --usage 2 --at 10,5,4
-python -m tools.layout.edit move X4 --slide-under E5
-python -m tools.layout.edit renumber
-python -m tools.claude.render_canvas /tmp/print --plain   # reference print pages as plain HTML
-python -m pytest -q
+uv sync                                                    # dev environment in .venv
+uv run python -m inventory.layout.validate                 # check the drawer (exit 1 on errors)
+uv run python -m inventory.layout.suggest --size 2x2x1 --usage 2 --category U
+uv run python -m inventory.layout.suggest --move X4
+uv run python -m inventory.layout.edit --dry-run add --name "USB-C cables" --category U --size 2x2x1 --usage 2 --at 10,5,4
+uv run python -m inventory.layout.edit move X4 --slide-under E5
+uv run python -m inventory.layout.edit renumber
+uv run python -m tools.claude.render_canvas /tmp/print --plain   # old print pages, until F9 ships
+uv run pytest
 ```
-Dev dependencies: `pip install -r requirements-dev.txt`. `tools/layout` itself must stay
-standard-library only.
+Add `DRAWER_FILE=tests/fixtures/sample-drawer.json` to try them on the sample drawer.
+
+`inventory/layout` must stay standard-library only. `python3 -m inventory.layout.<tool>`
+must keep working from a plain checkout with nothing installed, because Claude chats run
+it that way. So `inventory/__init__.py` must stay standard-library only as well.
 
 ## Conventions
-- Columns 1–20 left to right, rows 1–10 from the front, levels 1–4 from the floor. The
-  front of the drawer is at the bottom of every map.
+- Columns run left to right from 1, rows from the front from 1, and levels from the floor
+  from 1. The front of the drawer is at the bottom of every map. Never assume the grid is
+  20 × 10; read it from the data.
 - Say "level" for height. Avoid "layer" in the UI except for "Level map".
 - British English in the UI.
-- The backend imports `tools.layout` and never copies the rules. If the frontend needs
-  rule logic, call the API.
-- Add tests with small hand-built drawers (see `tests/test_layout.py::tiny`) for any rule
-  or placement change.
+- The backend imports `inventory.layout` and never copies the rules. If the frontend needs
+  rule logic, it calls the API.
+- iPhone Safari is a first-class target: follow "Design and devices" in the spec.
+- For any rule or placement change, add tests with small hand-built drawers
+  (`tests/test_layout.py::tiny`). Use the sample fixture for whole-drawer behaviour.
+- The sample fixture is written by `model.save`, and
+  `test_save_keeps_the_stable_format` compares it byte for byte. Change it only on
+  purpose, and keep it valid and made-up.
+- Record notable changes in `CHANGELOG.md` under `[Unreleased]`.
 
 ## Layout of the repo
 ```
-data/drawer.json            the drawer and every bin
-schema/drawer.schema.json   JSON Schema for it
-tools/layout/               model, validate, suggest, edit (CLI and library)
-tools/claude/               helpers Claude chats use to refresh the claude.ai sheet and print canvas
-docs/                       spec, layout rules, reference print renders
-tests/                      pytest
+inventory/layout/           model, validate, suggest, edit (CLI and library), stdlib only
+schema/drawer.schema.json   JSON Schema for drawer.json
+tests/                      pytest; fixtures/sample-drawer.json is made-up data
+tools/claude/               old Claude-chat helpers (claude.ai sheet, print canvas); delete with F9
+docs/                       spec, layout rules; reference/print/ is local only
 ```
-The app code goes in `backend/` and `frontend/`, unless the spec work decides otherwise.
+The backend joins `inventory/` (as `inventory/api/`, with `inventory/cli.py`), and the
+frontend goes in `frontend/`.
+
+## Versioning and releases
+
+The version lives only in `pyproject.toml` (`version = ...`). The app reads it at runtime
+through `importlib.metadata`; never hard-code it anywhere else, including
+`frontend/package.json`. Bump it with `uv version`, which also updates `uv.lock`, so
+`uv lock --check` stays green. Use semantic versioning: new features are minor; fixes are
+patches.
+
+`main` has the "No pushes to main" ruleset (no deletion, no force-push). Every change goes
+through a branch and a pull request.
+
+1. `git checkout -b release-X.Y.Z` from an up-to-date `main` (release commits can ride on
+   the same branch as the changes they ship).
+2. `uv version --bump minor` (or `patch` / `major`, or `uv version X.Y.Z`).
+3. In `CHANGELOG.md`:
+   - rename `## [Unreleased]` to `## [X.Y.Z] - YYYY-MM-DD`;
+   - add a fresh, empty `## [Unreleased]` above it;
+   - update the compare links at the bottom: `[Unreleased]` becomes `vX.Y.Z...HEAD`, and
+     a new `[X.Y.Z]` link is `vPREV...vX.Y.Z`.
+4. Run the checks, then:
+   - commit as `Release X.Y.Z`;
+   - `git push -u origin release-X.Y.Z`;
+   - `gh pr create`, then `gh pr merge --merge --delete-branch`.
+
+   CI does not run on PRs, so the local checks are the gate.
+5. `git checkout main && git pull`, then tag the merge commit and push only the tag:
+   `git tag -a vX.Y.Z -m "Release X.Y.Z" && git push origin vX.Y.Z`.
+   CI checks that the tag equals `uv version --short` and publishes the image to
+   `ghcr.io/ck3mp/inventory-system` as `:X.Y.Z`, `:X.Y` and `:latest`. Confirm with
+   `gh run list`.
+
+CI and image publishing arrive in phase 2. Until then there are no tags or releases.
