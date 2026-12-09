@@ -19,12 +19,13 @@ what to build, the decisions behind it and the phase plan.
 The repo is public, and the live `drawer.json` never goes into it:
 - Never commit `drawer.json`, or anything made from it (renders, screenshots, copied
   test data). Tests and demos use the made-up `tests/fixtures/sample-drawer.json`.
-- **Where it lives:** `/data/drawer.json` on the NAS in production. On the Mac it's
-  `data/drawer.json` (git-ignored) until the first NAS deployment.
+- **Where it lives:** `/data/drawer.json` in the container on the NAS, which is
+  `inventory-system/data/drawer.json` in the NAS's `docker` share. That is the only live
+  copy. Never edit a copy on the Mac.
 - **How tools find it:** `--file`, else the `DRAWER_FILE` environment variable, else
   `data/drawer.json` in the checkout.
-- **Claude chats** edit the NAS copy over SMB, e.g.
-  `DRAWER_FILE=/Volumes/inventory/drawer.json python -m inventory.layout.edit …`.
+- **Claude chats** edit the NAS copy over SMB, with the `docker` share mounted on the Mac:
+  `DRAWER_FILE=/Volumes/docker/inventory-system/data/drawer.json python3 -m inventory.layout.edit …`.
 - Never change its structure without bumping `schema_version` and updating the schema, the
   tools and the tests together.
 - Save it only through `inventory.layout.model.save`, so the formatting stays stable.
@@ -81,7 +82,7 @@ schema/drawer.schema.json   JSON Schema for drawer.json
 tests/                      pytest; fixtures/sample-drawer.json is made-up data
 tools/claude/               old Claude-chat helpers (claude.ai sheet, print canvas); delete with F9
 docs/                       spec, layout rules; reference/print/ is local only
-Dockerfile                  frontend build, uv builder, slim runtime as uid 1000
+Dockerfile                  frontend build, uv builder, slim runtime (uid 1000 unless compose sets user:)
 .github/                    publish workflow (CI and GHCR) and Dependabot
 ```
 

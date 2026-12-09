@@ -42,16 +42,15 @@ iPhone: web first, but the phone must work properly.
   bind-mounted into the container. Mount the folder, never the single file: the atomic
   save renames a temporary file over `drawer.json`, which fails on a bind-mounted file.
 - **Claude chats:** the NAS folder is shared over SMB and mounted on the Mac. Chats run
-  the command line with `DRAWER_FILE` set to the mounted path, e.g.
-  `DRAWER_FILE=/Volumes/inventory/drawer.json python -m inventory.layout.edit …`.
+  the command line with `DRAWER_FILE` set to the mounted path:
+  `DRAWER_FILE=/Volumes/docker/inventory-system/data/drawer.json python3 -m inventory.layout.edit …`.
   The app picks the change up within a couple of seconds.
 - **Backups:** before every app write, and whenever the app notices an outside edit, the
   previous version is saved as `/data/backups/drawer-YYYY-MM-DDTHH-MM-SS.json`. Backups
   are kept for `BACKUP_RETENTION_DAYS` (365). They are the only history, so the NAS's own
   backups should include `/data`.
-- **Switchover:** until the first NAS deployment, the live file is `data/drawer.json` in
-  the checkout on the Mac (git ignores it). At the first deployment it is copied to the
-  NAS; from then on only the NAS copy is edited.
+- **Switchover:** done on 2026-12-09 with 0.1.0. The file was copied from the Mac to the
+  NAS, and only the NAS copy is edited now.
 - **Missing file:** the app shows a clear "no drawer file" state rather than crashing.
 - **Test and demo data:** `tests/fixtures/sample-drawer.json`, a made-up 12 × 8 × 4
   drawer. Nothing from the real drawer (data, renders, screenshots) goes into the repo,
@@ -106,13 +105,15 @@ Exactly as smartthings-pushover, except where marked.
   - A Node stage builds the frontend once on the build machine
     (`FROM --platform=$BUILDPLATFORM`), because its output is plain files. *(new)*
   - A uv builder stage installs the locked dependencies.
-  - The `python:3.12-slim` runtime runs as uid 1000, with a `/data` volume.
+  - The `python:3.12-slim` runtime runs as uid 1000 by default, with a `/data` volume.
   - `EXPOSE 8000` *(new)*, with a `HEALTHCHECK` that runs `inventory --healthcheck`, which
     requests `/api/health`. *(changed: smartthings-pushover checks a heartbeat file)*
 - **Compose:**
   - `docker-compose.yml` pulls `ghcr.io/ck3mp/inventory-system:latest`, maps port
-    `8420:8000` *(changed: no host networking)*, mounts `./data:/data` (owned by uid
-    1000) and restarts `unless-stopped`.
+    `8420:8000` *(changed: no host networking)*, runs as the NAS account
+    (`user: "1026:100"`, as in the working smartthings-pushover deployment), mounts
+    `./data:/data` and restarts `unless-stopped`. Running as the NAS account keeps the
+    files the app writes editable over SMB, and the other way round.
   - `docker-compose.dev.yml` builds locally with `.env`.
   - `.env.example` lists every setting.
 - **CI:** `.github/workflows/publish.yml` runs for `main`, `v*` tags and manual runs only,

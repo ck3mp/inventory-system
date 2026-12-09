@@ -21,15 +21,21 @@ suggestions, a printable pack, and a design that works on an iPhone. See
 ## Quick start
 
 You need Docker on a machine on your home network (a NAS, a home server) and your
-`drawer.json` (see [The drawer file](#the-drawer-file)). Then:
+`drawer.json` (see [The drawer file](#the-drawer-file)). On the NAS, as your own account
+(not with `sudo`, so the folder is yours):
 
 ```sh
 mkdir -p inventory-system/data
 cd inventory-system
 cp /path/to/drawer.json data/
-chown -R 1000:1000 data
-chmod 644 data/drawer.json
 curl -fsSLO https://raw.githubusercontent.com/ck3mp/inventory-system/main/docker-compose.yml
+id                                          # your uid and gid
+```
+
+Set `user:` in `docker-compose.yml` to the uid and gid that `id` printed. The file says
+`1026:100`, the first user account on a Synology NAS. Then:
+
+```sh
 docker compose up -d
 docker compose logs -f
 ```
@@ -53,17 +59,24 @@ Every push to `main` builds a multi-arch image (amd64 and arm64) and publishes i
 GitHub Container Registry as `ghcr.io/ck3mp/inventory-system:latest`; version tags
 publish `:x.y.z` and `:x.y` as well (see
 [.github/workflows/publish.yml](.github/workflows/publish.yml)). The image holds no data,
-runs as an unprivileged user (uid 1000), and has a `HEALTHCHECK` that asks the app's
-`/api/health`.
+runs as an unprivileged user, and has a `HEALTHCHECK` that asks the app's `/api/health`.
 
-- **The data folder.** [docker-compose.yml](docker-compose.yml) mounts `./data` as
-  `/data`. It holds `drawer.json` and the daily logs (`data/logs`), and must be writable
-  by uid 1000. Mount the folder, never the file on its own: saving writes a new file and
+- **The user.** [docker-compose.yml](docker-compose.yml) runs the app as your NAS account
+  (`user:`), so the files it writes are yours, and the files you edit over SMB stay
+  writable by the app. Change `user:` and recreate the container with
+  `docker compose up -d`; a restart keeps the old user. Without `user:`, the image runs
+  as uid 1000.
+- **The data folder.** The compose file mounts `./data` as `/data`. It holds
+  `drawer.json` and the daily logs (`data/logs`), and must be writable by the account in
+  `user:`. Mount the folder, never the file on its own: saving writes a new file and
   renames it over `drawer.json`, which a single-file mount doesn't allow.
+- **If the log says `file logging off: cannot write to /data/logs`,** the app can't write
+  to `data/`. `docker exec inventory-system id` shows who it runs as, and `ls -lnd data`
+  who owns the folder; they should match. `sudo chown -R 1026:100 data` (with your own
+  uid and gid) fixes the folder.
 - **Editing over SMB.** Claude chats edit `drawer.json` with the command-line tools over a
-  network share (see [Editing from a Claude chat](#editing-from-a-claude-chat)). The
-  account you use over SMB needs write access to the file as well as uid 1000: a group
-  they share, or the NAS's folder permissions, does it.
+  network share (see [Editing from a Claude chat](#editing-from-a-claude-chat)). The app
+  reads the file on every request, so changes show on the next page load.
 - **Port.** The app listens on 8000 inside the container, published as 8420.
 - **Host names.** Set `ALLOWED_HOSTS` to the names you reach the app by (for example
   `nas.local,192.168.1.10`) to block DNS-rebinding attacks from other websites. Blank
@@ -109,11 +122,12 @@ To try everything without a drawer of your own, use the made-up sample:
 ## Editing from a Claude chat
 
 `inventory.layout` uses only the Python standard library, so the tools run from a plain
-checkout with nothing installed. With the NAS's data folder mounted on the Mac:
+checkout with nothing installed. With the NAS's `docker` share mounted on the Mac:
 
 ```sh
-DRAWER_FILE=/Volumes/inventory/drawer.json python3 -m inventory.layout.validate
-DRAWER_FILE=/Volumes/inventory/drawer.json python3 -m inventory.layout.suggest --size 2x2x1 --usage 2 --category U
+export DRAWER_FILE=/Volumes/docker/inventory-system/data/drawer.json
+python3 -m inventory.layout.validate
+python3 -m inventory.layout.suggest --size 2x2x1 --usage 2 --category U
 ```
 
 The app reads the file on every request, so a change made this way shows on the next
