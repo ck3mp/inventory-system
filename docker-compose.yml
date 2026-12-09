@@ -4,9 +4,9 @@
 #   docker compose logs -f
 #
 # Put this file in a directory with a data/ subdirectory holding drawer.json.
-# data/ must be writable by uid 1000 (chown -R 1000:1000 data), and
-# drawer.json readable by whoever edits it over SMB (chmod 644). The app
-# also writes its daily logs to data/logs.
+# The app runs as the NAS account in `user:` below, so data/ and drawer.json
+# belong to the same account you use over SMB and both of you can edit them.
+# The app also writes its daily logs to data/logs.
 # Then open http://<nas>:8420 in a browser.
 
 services:
@@ -15,13 +15,18 @@ services:
     container_name: inventory-system
     restart: unless-stopped
 
+    # Your NAS account's uid:gid; run `id` on the NAS to see them. 1026:100
+    # is the first user account on a Synology NAS. After changing this,
+    # recreate the container (docker compose up -d); a restart keeps the old user.
+    user: "1026:100"
+
     ports:
       - "8420:8000"
 
     volumes:
       # The folder, never the single file: saving renames a new file over
       # drawer.json, which a single-file bind mount doesn't allow.
-      - ./data:/data
+      - ./data:/data:rw
 
     environment:
       # Host names the app answers to, comma-separated, e.g.

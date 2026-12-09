@@ -6,6 +6,16 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- `docker-compose.yml` runs the app as your NAS account (`user: "1026:100"`, the first
+  account on a Synology NAS), so the files it writes, such as the daily logs, stay
+  editable over SMB and the other way round. The README no longer says to `chown` the
+  data folder to uid 1000, and explains how to check who the app runs as.
+- The docs give the real path for Claude chats:
+  `DRAWER_FILE=/Volumes/docker/inventory-system/data/drawer.json`. The switchover to the
+  NAS is done.
+
 ## [0.1.0] - 2026-12-09
 
 ### Added
