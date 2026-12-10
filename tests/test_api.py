@@ -165,7 +165,9 @@ def static_dir(tmp_path) -> Path:
     (root / "assets").mkdir(parents=True)
     (root / "index.html").write_text("<!doctype html><title>app</title>", encoding="utf-8")
     (root / "assets" / "index-abc123.js").write_text("console.log(1)", encoding="utf-8")
+    (root / "assets" / "inter-latin-abc123.woff2").write_bytes(b"wOF2")
     (root / "favicon.svg").write_text("<svg/>", encoding="utf-8")
+    (root / "manifest.webmanifest").write_text("{}", encoding="utf-8")
     (tmp_path / "secret.txt").write_text("outside", encoding="utf-8")
     return root
 
@@ -186,6 +188,13 @@ def test_pages_get_index_html_and_hashed_assets_are_immutable(drawer, static_dir
     assert asset.status_code == 200
     assert asset.headers["cache-control"] == "public, max-age=31536000, immutable"
     assert c.get("/favicon.svg").text == "<svg/>"
+
+
+def test_the_font_and_the_manifest_have_their_types(drawer, static_dir):
+    c = client(drawer, static_dir=static_dir)
+    assert c.get("/assets/inter-latin-abc123.woff2").headers["content-type"] == "font/woff2"
+    manifest = c.get("/manifest.webmanifest")
+    assert manifest.headers["content-type"] == "application/manifest+json"
 
 
 def test_unknown_api_paths_are_404_not_the_app(drawer, static_dir):

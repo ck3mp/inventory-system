@@ -8,6 +8,19 @@ All notable changes to this project are recorded here. The format follows
 
 ### Added
 
+- The app's design and frame, from the approved mock-up. On desktop and iPad: a sidebar
+  (Map, Levels, Bins, Add, Improve) and a top bar with the drawer's totals. On the
+  iPhone: a tab bar (Find, Map, Bins, Add), large titles, and room for the notch and the
+  home indicator; it opens on Find. Light and dark themes follow the system, with darker
+  category colours made from each category's ink colour. The Inter font is served by the
+  app. Until the map is built, the Map screen shows the drawer's totals and its
+  categories in their colours; the other screens say what they will do.
+- Add to Home Screen on the iPhone: a web app manifest and icons, so the app opens full
+  screen like an app.
+- A banner when the server can't be reached or the drawer file is missing, unreadable or
+  breaks the rules, and a notice saying what changed when the drawer changes from another
+  device or tab. Coming back to the app refetches the drawer, because iOS drops the live
+  connection in the background.
 - The whole API, as the spec lists it: add, edit, move, unplace and delete bins, renumber,
   suggest and validate, alongside the drawer and health. Changes need `If-Match` with the
   drawer's ETag, so one made from an out-of-date page is refused (409) instead of
@@ -18,8 +31,7 @@ All notable changes to this project are recorded here. The format follows
   what's above and below it, what to lift to reach it and how much shows from above; level
   views, free squares, volume and counts.
 - Live updates at `/api/events`: a `changed` event whenever the app changes the drawer,
-  so open pages update by themselves. The placeholder page uses it to update its totals
-  and show the last change.
+  so open pages update by themselves and say what changed.
 - The app keeps the drawer in memory and checks the file on every request that reads or
   changes the drawer, and never in the background or for the health check, so an idle app
   leaves the NAS alone. A file replaced by hand, such as a restored backup, shows on the
@@ -62,7 +74,7 @@ All notable changes to this project are recorded here. The format follows
   Claude-chat section is gone, and its command-line section covers only the read-only
   tools.
 - `GET /api/health` reports the drawer as last read and no longer checks the file, so
-  Docker's health check every 30 seconds leaves the NAS alone. The placeholder page reads
+  Docker's health check every 30 seconds leaves the NAS alone. The app's pages read
   `GET /api/drawer`, which does check it.
 - A `503` from `GET /api/drawer` now has the shared error shape, with the file's state
   under `status`.
@@ -99,6 +111,7 @@ All notable changes to this project are recorded here. The format follows
 
 ### Fixed
 
+- The app serves its font as `font/woff2`; Python's own table of file types lacks it.
 - A local `docker build` after a code change could install the previous code: uv's cache
   keys our own package on `pyproject.toml`, not on the code. The Dockerfile now rebuilds
   the package every time. Images built by CI weren't affected, because CI starts with an

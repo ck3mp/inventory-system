@@ -1,0 +1,99 @@
+.screen {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.header {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.title {
+  font-size: var(--text-lg);
+  line-height: 1.2;
+  font-weight: 700;
+}
+
+.subtitle {
+  font-size: var(--text-sm);
+  color: var(--sub);
+}
+
+/* The iPhone's large titles. */
+:global([data-layout='phone']) .header {
+  padding-top: var(--space-8);
+}
+
+:global([data-layout='phone']) .title {
+  font-size: var(--text-title);
+  line-height: 41px;
+  letter-spacing: -0.02em;
+}
+
+:global([data-layout='phone']) .subtitle {
+  font-size: var(--text-base);
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-5);
+  border-radius: var(--radius-lg);
+  background: var(--panel);
+  box-shadow: var(--shadow);
+}
+
+.cardTitle {
+  font-size: var(--text-base);
+  font-weight: 600;
+}
+
+.soon {
+  composes: card;
+  align-items: flex-start;
+  max-width: 36rem;
+}
+
+.soonIcon {
+  width: var(--touch);
+  height: var(--touch);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.soonText {
+  color: var(--sub);
+}
+
+.tag {
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--chip);
+  color: var(--sub);
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+
+.skeleton {
+  display: block;
+  border-radius: var(--radius-sm);
+  background: linear-gradient(90deg, var(--chip) 0%, var(--chip-shine) 50%, var(--chip) 100%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s ease-in-out infinite;
+}
+
+@keyframes shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
+}

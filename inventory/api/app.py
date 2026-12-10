@@ -9,6 +9,7 @@ subscribers.
 from __future__ import annotations
 
 import logging
+import mimetypes
 from pathlib import Path
 from typing import Any
 
@@ -23,6 +24,11 @@ from . import errors, routes
 from .store import DrawerStore
 
 log = logging.getLogger("api")
+
+# Python's own table lacks the font type, and the slim image has no /etc/mime.types to
+# fill the gap, so the app's Inter font would go out as text/plain.
+mimetypes.add_type("font/woff2", ".woff2")
+mimetypes.add_type("application/manifest+json", ".webmanifest")
 
 NO_FRONTEND_HTML = """<!doctype html>
 <html lang="en"><meta charset="utf-8"><title>Inventory</title>

@@ -195,10 +195,16 @@ with `--env-file` support as in smartthings-pushover. Blank means the default.
 
 Looking modern and slick, and working properly on an iPhone, are requirements, not
 polish. A clickable mock-up of the map, the bin detail and phone search is approved
-before the screens are built.
+before the screens are built. It was approved on 2026-12-10, with: top view showing only
+the visible part of a partly covered bin, the iPhone opening on Find, and Improve as a
+ranked list with each bin's new spot drawn on the map.
+
+The design tokens (colours, type, spacing, corners, shadows and timings, in both themes)
+are in `frontend/src/styles/tokens.css`; components use them through CSS Modules.
 
 **Look**
 - Clean and light, with generous spacing. The category colours are the main colours.
+  Inter, Apple-style greys, blue for selection and links, amber for bins to lift first.
 - Rounded corners, light shadows, translucent blurred top and tab bars.
 - Loading placeholders rather than spinners.
 - Gentle animation (View Transitions), turned off when the system's reduce-motion
@@ -208,6 +214,8 @@ before the screens are built.
 - On desktop, ⌘K opens search, and common actions have keyboard shortcuts.
 
 **Layouts**
+- Phones (narrower than 768 px, or turned sideways) get the iPhone layout; wider screens
+  get the desktop one.
 - **Desktop and iPad:** a sidebar (Map, Levels, Bins, Add, Improve), the map in the
   middle and bin details on the right.
 - **iPhone:** a bottom tab bar (Find, Map, Bins, Add).
@@ -399,8 +407,8 @@ Each phase is a branch and a PR. CI doesn't run on PRs, so the local checks are 
 | 2 | Pipeline | Done: minimal API (`/api/health`, `/api/drawer`) and placeholder page, `inventory` command line, Dockerfile, compose files, CI, Dependabot, release 0.1.0, deployed to the NAS with the live file switched over |
 | 3 | Rules library | Done: `ops.py`, `derive.py` and the fixes listed below, each with tests |
 | 4 | API | Done: file store (checked on requests that read or change the drawer, never polled; `/api/health` doesn't touch it), live updates for the app's own changes, ETags, backups, change log, every endpoint, API tests, generated TypeScript types. Also the change of direction: a standalone app for organising the drawer, changed only through its API, with no print pack |
-| 5 | Clean-up | This PR: remove what's left of the Claude-chat era (see "Clean-up" below) |
-| 6 | Design and shell | Mock-up approved, design tokens, desktop and iPhone layouts, manifest and icons, dark mode |
+| 5 | Clean-up | Done: removed what was left of the Claude-chat era (see "Clean-up" below) |
+| 6 | Design and shell | This PR: mock-up approved, design tokens, desktop and iPhone layouts, manifest and icons, dark mode |
 | 7 | Read features | F1, F2, F3 (read-only), F4, F5. Release 0.2.0 |
 | 8 | Edit and improve | F3 editing, F6, F7, F8, F9 (Improve), F10 |
 | 9 | 1.0 | End-to-end tests for the definition of done, iPhone check, NAS docs. Release 1.0.0 |

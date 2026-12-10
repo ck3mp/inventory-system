@@ -15,11 +15,12 @@ categories together), points out moves that would improve the layout, and tells 
 to lift to reach any bin.
 
 **Status:** the drawer rules, the command-line tools and the web app's [API](#api) are
-done, and the app runs in Docker. For now its page shows whether the drawer file is valid
-and a few totals, and updates by itself when the app changes the drawer. Still to come: a drawer
-map, search that tells you what to lift, adding and moving bins with suggestions, a list
-of moves that would improve the layout, and a design that works on an iPhone. See [docs/SPEC.md](docs/SPEC.md)
-for the plan.
+done, and the app runs in Docker. The app has its design, in light and dark, on desktop
+and on the iPhone, where it can be added to the home screen. For now it shows the
+drawer's totals and categories, says when the drawer file has a problem, and updates by
+itself when the drawer changes. Still to come: a drawer map, search that tells you what
+to lift, adding and moving bins with suggestions, and a list of moves that would improve
+the layout. See [docs/SPEC.md](docs/SPEC.md) for the plan.
 
 ## Quick start
 
@@ -54,7 +55,8 @@ INFO    main      frontend: /app/static
 INFO    main      listening on http://0.0.0.0:8000
 ```
 
-Open `http://<host>:8420` in a browser. Upgrade later with
+Open `http://<host>:8420` in a browser. On an iPhone, open it in Safari and choose
+Share › Add to Home Screen: it then opens full screen, like an app. Upgrade later with
 `docker compose pull && docker compose up -d`.
 
 ## Running it with Docker
@@ -267,6 +269,10 @@ from it, and commit both; pytest and `npm run check` fail until they match:
 uv run python -m inventory.api.openapi      # writes frontend/openapi.json
 cd frontend && npm run api-types            # writes frontend/src/api-types.ts
 ```
+
+The app's PNG icons are made from `frontend/public/favicon.svg` and
+`frontend/icons/full-bleed.svg` by `frontend/icons/make.sh`, which needs Inkscape. Run it
+after changing either SVG, and commit the PNGs.
 
 The structure of `drawer.json` is described once, by the models in
 [inventory/layout/document.py](inventory/layout/document.py). After changing them,
