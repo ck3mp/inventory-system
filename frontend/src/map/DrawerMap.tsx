@@ -6,9 +6,14 @@ import { isPlaced, type BinInfo, type DrawerModel } from '../model'
 import { useZoom } from './zoom'
 import s from './DrawerMap.module.css'
 
-// The drawer drawn as a CSS grid: the top view (F1) or one level (F2). The front of the
+// The drawer drawn as a CSS grid: from above (F1) or one level (F2). The front of the
 // drawer is at the bottom, and the grid's size always comes from the data. Each bin is a
 // button; choosing one calls onPick.
+//
+// From above is what you see looking down: each square shows the highest bin there,
+// whatever its level. So that a bin at the bottom of a deep gap doesn't look as if it
+// floats at the top, tiles are shaded darker the deeper their top is, and carry the level
+// they sit on.
 
 type Rect = [col: number, row: number, width: number, depth: number]
 
@@ -58,9 +63,15 @@ function tilesFor(model: DrawerModel, level: number | null): Tile[] {
   return readingOrder(model, tiles)
 }
 
+/** How far down you look to see a bin from above: 0 at the top level, 1 on the floor. */
+function depthOf(model: DrawerModel, info: BinInfo): number {
+  if (!isPlaced(info) || model.levels < 2) return 0
+  return (model.levels - info.facts.levels[1]) / (model.levels - 1)
+}
+
 export interface DrawerMapProps {
   model: DrawerModel
-  /** null for the top view */
+  /** null for the view from above */
   level: number | null
   selected?: string | null
   /** While searching, bins that don't match fade. */
@@ -125,15 +136,18 @@ export default function DrawerMap({ model, level, selected, matches, zoomable = 
           <div
             className={s.grid}
             role="group"
-            aria-label={level === null ? 'Top view of the drawer' : `Level ${level} of the drawer`}
+            aria-label={level === null ? 'Drawer map from above' : `Drawer map, level ${level}`}
             style={{ ...lines, aspectRatio: `${cols} / ${rows}`, width: `${zoom * 100}%` }}
           >
             {level === null &&
               model.free.map(([c, r]) => <span key={`free-${c}-${r}`} className={s.free} style={place([c, r, 1, 1])} />)}
             {tiles.map((tile) => {
               const { info, rect, kind } = tile
-              const props = categoryProps(info.category, place(rect))
+              const fromAbove = kind === 'top' || kind === 'part'
+              const depth = fromAbove ? depthOf(model, info) : 0
+              const props = categoryProps(info.category, { ...place(rect), '--depth': depth } as CSSProperties)
               const state = stateOf(info.code)
+              const levels = isPlaced(info) ? info.facts.levels : null
               if (kind === 'part') {
                 // The rest of a partly covered bin: its labelled part is the button.
                 return (
@@ -147,7 +161,9 @@ export default function DrawerMap({ model, level, selected, matches, zoomable = 
                     {...props}
                   >
                     <span className={s.inner}>
-                      <span className={s.code}>{info.code}</span>
+                      <span className={s.head}>
+                        <span className={s.code}>{info.code}</span>
+                      </span>
                     </span>
                   </span>
                 )
@@ -160,6 +176,7 @@ export default function DrawerMap({ model, level, selected, matches, zoomable = 
                   className={s.tile}
                   data-kind={kind}
                   data-state={state}
+                  data-depth={fromAbove && levels ? model.levels - levels[1] : undefined}
                   data-code={info.code}
                   data-focus={state === 'selected' ? info.code : undefined}
                   aria-label={kind === 'pass' ? `${binLabel(info)}, coming up from level ${tile.from}` : binLabel(info)}
@@ -168,7 +185,14 @@ export default function DrawerMap({ model, level, selected, matches, zoomable = 
                   {...props}
                 >
                   <span className={s.inner}>
-                    <span className={s.code}>{info.code}</span>
+                    <span className={s.head}>
+                      <span className={s.code}>{info.code}</span>
+                      {kind === 'top' && levels && (
+                        <span className={s.level} aria-hidden="true">
+                          L{levels[0]}
+                        </span>
+                      )}
+                    </span>
                     {kind !== 'pass' && <span className={s.name}>{shortName(info)}</span>}
                     {kind === 'top' && below.length > 0 && <span className={s.note}>under: {below.join(', ')}</span>}
                     {kind === 'pass' && <span className={s.note}>from level {tile.from}</span>}

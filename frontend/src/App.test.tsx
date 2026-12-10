@@ -7,7 +7,7 @@ import { current, drawerFetches, FakeEventSource, HEALTH, layout, open, SAMPLE, 
 
 setUp()
 
-const mapShown = () => screen.findByRole('group', { name: 'Top view of the drawer' })
+const mapShown = () => screen.findByRole('group', { name: 'Drawer map from above' })
 
 function error(message: string) {
   return { level: 'error' as const, code: 'B1', message }
@@ -21,7 +21,7 @@ describe('layout', () => {
     expect(await within(nav).findByText('Sample drawer')).toBeTruthy()
     expect(within(nav).getByText('12 × 8 × 4')).toBeTruthy()
     expect(router.state.location.pathname).toBe('/map')
-    expect(screen.getByRole('heading', { level: 1, name: 'Top view' })).toBeTruthy()
+    expect(screen.getByRole('heading', { level: 1, name: 'From above' })).toBeTruthy()
     expect(within(nav).getAllByRole('link').map((a) => a.textContent)).toEqual([
       'Map',
       'Levels',

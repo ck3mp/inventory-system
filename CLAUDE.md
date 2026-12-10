@@ -68,6 +68,9 @@ only read the drawer; nothing but the app's store writes it.
   from 1. The front of the drawer is at the bottom of every map. Never assume the grid is
   20 × 10; read it from the data.
 - Say "level" for height. Avoid "layer" in the UI except for "Level map".
+- The map's "From above" view is what you see looking down: the highest bin in each
+  square, at any level. It isn't the top level, so it always shows each bin's depth; never
+  call it the "top view" or "top level".
 - British English in the UI.
 - Every change to the drawer goes through `inventory.layout.ops`, which checks the result
   against the rules. The API is a thin wrapper over it: `DrawerStore.apply` runs it,

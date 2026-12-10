@@ -13,14 +13,14 @@ const details = () => within(screen.getByRole('complementary', { name: 'Bin deta
 async function openMap(path = '/map') {
   serve(view())
   const opened = open(path)
-  await screen.findByRole('group', { name: /of the drawer$/ })
+  await screen.findByRole('group', { name: /^Drawer map/ })
   return opened
 }
 
-describe('the top view', () => {
-  it('draws what you see from above, with labels for screen readers', async () => {
+describe('the drawer from above', () => {
+  it('draws what you see looking down, with labels for screen readers', async () => {
     await openMap()
-    expect(screen.getByRole('heading', { level: 1, name: 'Top view' })).toBeTruthy()
+    expect(screen.getByRole('heading', { level: 1, name: 'From above' })).toBeTruthy()
     expect(tile('W1').getAttribute('aria-label')).toBe('W1 Hook-up wire, on top, cols 1–2, rows 1–2, level 1')
     // M2 is under M3 and M4, so only M4 is seen there, with what's under it
     expect(noTile('M2')).toBeNull()
@@ -30,12 +30,26 @@ describe('the top view', () => {
     expect(screen.getByText('Front of drawer')).toBeTruthy()
   })
 
+  it('shows how deep each bin is, so a bin down a gap doesn’t look as if it floats', async () => {
+    await openMap()
+    // M4 is on the top level; T1 sits on the floor with nothing above it; W1 is two levels
+    // tall, so its top is one level down
+    expect(tile('M4').getAttribute('data-depth')).toBe('0')
+    expect(within(tile('M4')).getByText('L4')).toBeTruthy()
+    expect(tile('T1').getAttribute('data-depth')).toBe('3')
+    expect(within(tile('T1')).getByText('L1')).toBeTruthy()
+    expect(tile('W1').getAttribute('data-depth')).toBe('2')
+    expect(within(tile('W1')).getByText('L1')).toBeTruthy() // the level it sits on
+    expect(tile('T1').style.getPropertyValue('--depth')).toBe('1')
+    expect(screen.getByText('Darker is deeper')).toBeTruthy()
+  })
+
   it('goes through the bins back row first, as the map reads', async () => {
     await openMap()
-    const group = screen.getByRole('group', { name: 'Top view of the drawer' })
+    const group = screen.getByRole('group', { name: 'Drawer map from above' })
     const order = within(group)
       .getAllByRole('button')
-      .map((b) => b.textContent!.match(/^[A-Z]\d+/)![0])
+      .map((b) => b.getAttribute('data-code'))
     expect(order[0]).toBe('M4') // cols 1–2, rows 6–8
     expect(order.indexOf('W1')).toBeGreaterThan(order.indexOf('T1')) // row 1 after row 3
   })
@@ -130,7 +144,7 @@ describe('the levels', () => {
     expect(screen.getByText('M3 is on level 3')).toBeTruthy()
     const views = within(screen.getByRole('navigation', { name: 'Views' }))
     expect(views.getAllByRole('link').map((a) => a.textContent)).toEqual([
-      'Top view',
+      'From above',
       'Level 1',
       'Level 2',
       'Level 3',
@@ -156,10 +170,11 @@ describe('on the iPhone', () => {
     layout(true)
     await openMap()
     expect(screen.getByRole('heading', { level: 1, name: 'Map' })).toBeTruthy()
-    expect(screen.getByText('Top view · 12 × 8 × 4')).toBeTruthy()
+    expect(screen.getByText('From above · 12 × 8 × 4')).toBeTruthy()
     expect(screen.getByText(/Tap a bin to see what's in it/)).toBeTruthy()
     const views = within(screen.getByRole('navigation', { name: 'Views' }))
-    expect(views.getAllByRole('link').map((a) => a.textContent)).toEqual(['Top', '1', '2', '3', '4'])
+    expect(views.getAllByRole('link').map((a) => a.textContent)).toEqual(['Above', '1', '2', '3', '4'])
+    expect(views.getByRole('link', { name: 'From above' }).getAttribute('aria-current')).toBe('page')
     expect(views.getByRole('link', { name: 'Level 2' })).toBeTruthy()
     expect(screen.queryByRole('complementary')).toBeNull()
   })

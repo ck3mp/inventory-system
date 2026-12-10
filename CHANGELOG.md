@@ -6,6 +6,14 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- The map's top view looked like a single level, so a bin at the bottom of a deep gap
+  seemed to float at the top. It's now called "From above" ("Above" on the iPhone) and
+  says what it shows: what you see looking down, each square showing the highest bin
+  there, at whatever level. Bins are shaded darker the deeper they are and show the level
+  they sit on (e.g. "L1"), with a key under the map.
+
 ## [0.2.0] - 2026-12-10
 
 ### Added

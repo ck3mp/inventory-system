@@ -35,6 +35,12 @@
   --danger: light-dark(#c0262d, #ff6b6b);
   --danger-soft: light-dark(rgb(192 38 45 / 0.08), rgb(255 107 107 / 0.14));
   --focus: var(--accent);
+  /* Depth in the map from above: the deepest bins are shaded this much darker, and their
+     text moves this far towards --depth-ink so it stays readable (4.5:1 or more). */
+  --depth-shade: #000000;
+  --depth-shade-max: 30%;
+  --depth-ink: light-dark(#000000, #ffffff);
+  --depth-ink-max: 60%;
 
   /* Shadows */
   --shadow-edge: light-dark(rgb(0 0 0 / 0.05), rgb(0 0 0 / 0.5));
