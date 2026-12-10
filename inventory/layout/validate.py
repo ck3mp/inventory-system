@@ -74,7 +74,12 @@ def check_rules(data: dict) -> list[Issue]:
                 )
             )
         if b.get("usage") not in tiers and b.get("category") != "Z":
-            issues.append(Issue("error", c, f"usage must be one of {sorted(tiers)}"))
+            message = (
+                f"needs a usage, one of {sorted(tiers)}: only empty spares (category Z) have none"
+                if b.get("usage") is None
+                else f"usage must be one of {sorted(tiers)}"
+            )
+            issues.append(Issue("error", c, message))
         p = b.get("placement")
         if not p:
             issues.append(Issue("warning", c, "no home yet (placement is null)"))

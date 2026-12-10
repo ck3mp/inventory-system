@@ -3,11 +3,11 @@
 
 import { QueryClient } from '@tanstack/react-query'
 import { createElement } from 'react'
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { createMemoryRouter } from 'react-router'
 import { afterEach, beforeEach, vi } from 'vitest'
 import App from '../App'
-import type { DrawerView, Health } from '../api'
+import type { Change, DrawerView, Health, Spot } from '../api'
 import { buildModel, type DrawerModel } from '../model'
 import { routes } from '../routes'
 import sample from './sample-view.json'
@@ -49,6 +49,69 @@ export function serve(drawer: unknown, status = 200) {
   )
   vi.stubGlobal('fetch', fetch)
   return fetch
+}
+
+/** A request the app made, for tests to check. */
+export interface Call {
+  method: string
+  url: string
+  body: unknown
+  headers: Record<string, string>
+}
+
+/**
+ * A stand-in server for changes: `answer` gives [status, body] for the requests a test
+ * cares about; /api/drawer answers with `drawer()` (so a test can change it after a
+ * write) and /api/health with HEALTH. Anything else is a 404.
+ */
+export function serveApi(answer: (call: Call) => [number, unknown] | undefined, drawer: () => unknown = () => SAMPLE) {
+  const calls: Call[] = []
+  const fetch = vi.fn(async (url: string, init: RequestInit = {}) => {
+    const call: Call = {
+      method: init.method ?? 'GET',
+      url,
+      body: typeof init.body === 'string' ? JSON.parse(init.body) : undefined,
+      headers: (init.headers ?? {}) as Record<string, string>,
+    }
+    calls.push(call)
+    const found = answer(call)
+    if (found) return new Response(JSON.stringify(found[1]), { status: found[0] })
+    if (url === '/api/health') return new Response(JSON.stringify(HEALTH))
+    if (url === '/api/drawer') return new Response(JSON.stringify(drawer()))
+    return new Response(JSON.stringify({ error: 'not_found', detail: `No answer for ${call.method} ${url}` }), { status: 404 })
+  })
+  vi.stubGlobal('fetch', fetch)
+  return { fetch, calls, writes: () => calls.filter((c) => c.method !== 'GET' && !c.url.endsWith('dry_run=1') && c.url !== '/api/suggest') }
+}
+
+/** What the API answers to a change. */
+export function change(over: Partial<Change> = {}): Change {
+  return {
+    dry_run: false,
+    saved: true,
+    summary: 'changed something',
+    steps: [],
+    renamed: {},
+    warnings: [],
+    etag: 'after',
+    code: null,
+    bin: null,
+    ...over,
+  }
+}
+
+/** A spot as /api/suggest gives it. */
+export function spot(over: Partial<Spot> & Pick<Spot, 'placement'>): Spot {
+  return { kind: 'place', sits_on: [], covers: [], lifts: null, score: 1, score_parts: {}, reason: 'somewhere: on the drawer floor', ...over }
+}
+
+/** The sample drawer with one bin's code changed everywhere, the old one kept as a previous code. */
+export function recoded(from: string, to: string): DrawerView {
+  const next = JSON.parse(JSON.stringify(SAMPLE).replaceAll(`"${from}"`, `"${to}"`)) as DrawerView
+  const bin = next.document.bins!.find((b) => b.code === to)!
+  bin.category = to.replace(/\d+$/, '')
+  bin.previous_codes = [...(bin.previous_codes ?? []), from]
+  return { ...next, etag: `${SAMPLE.etag}-${to}` }
 }
 
 export function drawerFetches(fetch: ReturnType<typeof serve>) {
@@ -98,6 +161,23 @@ export function open(path = '/') {
 export function address(router: ReturnType<typeof open>['router']) {
   const { pathname, search } = router.state.location
   return pathname + search
+}
+
+/** A text field by its label, "(optional)" or not. */
+export function field(name: string) {
+  return screen.getByRole('textbox', { name: new RegExp(`^${name}\\s?(\\(optional\\))?$`) }) as HTMLInputElement
+}
+
+/** Types into a field as a person would, then leaves it. */
+export function fill(name: string, value: string) {
+  fireEvent.change(field(name), { target: { value } })
+  fireEvent.blur(field(name))
+}
+
+/** Width, depth and height in a size field. */
+export function fillSize(label: string, [width, depth, height]: [string, string, string]) {
+  const boxes = within(screen.getByRole('group', { name: label })).getAllByRole('textbox')
+  ;[width, depth, height].forEach((value, i) => fireEvent.change(boxes[i], { target: { value } }))
 }
 
 export function current(name: string) {

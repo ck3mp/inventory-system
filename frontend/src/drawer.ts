@@ -4,12 +4,14 @@
 import { QueryClient, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useEffectEvent } from 'react'
 import { getDrawer, getHealth, watchDrawer, type DrawerChanged, type DrawerView } from './api'
+import { sentence } from './notify'
 
 export type DrawerResult = Awaited<ReturnType<typeof getDrawer>>
 
 export const queryKeys = {
   drawer: ['drawer'],
   health: ['health'],
+  improve: ['improve'],
 } as const
 
 export function newQueryClient(): QueryClient {
@@ -49,24 +51,35 @@ export function useHealth() {
 /** The notice for a change, e.g. "Added U5 USB-C cables at cols 9–10, rows 1–2, level 2". */
 export function describeChange(event: DrawerChanged): string {
   if (!event.summary) return 'The drawer file was changed outside the app.'
-  return event.summary.charAt(0).toUpperCase() + event.summary.slice(1)
+  return sentence(event.summary)
 }
 
-function cachedEtag(client: QueryClient): string | undefined {
+/** The ETag of the drawer this page shows: changes send it, so they can't overwrite one it hasn't seen. */
+export function cachedEtag(client: QueryClient): string | undefined {
   const data = client.getQueryData<DrawerResult>(queryKeys.drawer)
   return data && 'view' in data ? data.view.etag : undefined
 }
 
+/** ETags of the versions this page saved itself (see useDrawerEvents). */
+const ownVersions = new Set<string>()
+
+/** Notes a version this page saved, so its live update doesn't announce it back. */
+export function markOwnChange(etag: string): void {
+  ownVersions.add(etag)
+}
+
 /**
  * Refetches the drawer when it changes, or when a lost live connection comes back, and
- * passes `notify` what changed. A change made in the app that this tab already has (the
- * same ETag) needs neither, so a tab isn't told about its own edits.
+ * passes `notify` what changed. A change this tab made itself, or already has (the same
+ * ETag), isn't announced, so a tab isn't told about its own edits.
  */
 export function useDrawerEvents(notify: (message: string) => void): void {
   const client = useQueryClient()
   const onChange = useEffectEvent((event: DrawerChanged | null) => {
     if (event?.source === 'app' && event.etag === cachedEtag(client)) return
     void client.invalidateQueries({ queryKey: queryKeys.drawer })
+    void client.invalidateQueries({ queryKey: queryKeys.improve })
+    if (event?.source === 'app' && event.etag && ownVersions.has(event.etag)) return
     if (event) notify(describeChange(event))
   })
   useEffect(() => watchDrawer((event) => onChange(event)), [])

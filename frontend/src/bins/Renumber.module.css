@@ -1,0 +1,39 @@
+.mapping {
+  max-height: 40dvh;
+  overflow-y: auto;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius);
+  background: var(--chip);
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: var(--text-md);
+}
+
+.mapping li {
+  display: grid;
+  grid-template-columns: 3rem 1rem 3rem minmax(0, 1fr);
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.old {
+  color: var(--sub);
+  text-decoration: line-through;
+}
+
+.new {
+  font-weight: 700;
+}
+
+.name {
+  color: var(--sub);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.muted {
+  color: var(--sub);
+}

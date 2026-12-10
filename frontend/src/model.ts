@@ -78,6 +78,14 @@ export function buildModel(view: DrawerView): DrawerModel | null {
   }
 }
 
+/**
+ * The bin with this code, or the one that had it before (a new category or a renumber
+ * changes codes, and old codes are never given to another bin), so an old link still works.
+ */
+export function findBin(model: DrawerModel, code: string): BinInfo | undefined {
+  return model.byCode.get(code) ?? model.bins.find((info) => info.bin.previous_codes?.includes(code))
+}
+
 export function isPlaced(info: BinInfo): info is PlacedBin {
   return info.facts.placed
 }

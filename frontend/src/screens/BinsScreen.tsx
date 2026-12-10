@@ -2,13 +2,15 @@ import { useCallback, useId, useMemo, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import BinBadge from '../bins/BinBadge'
 import BinDetail from '../bins/BinDetail'
+import Renumber from '../bins/Renumber'
 import { isBuried, reachLine, span, usageName } from '../describe'
 import { useDrawer } from '../drawer'
 import { plural } from '../format'
 import Icon from '../Icon'
 import { useIsPhone } from '../media'
-import { isPlaced, useDrawerModel, type BinInfo, type DrawerModel } from '../model'
+import { findBin, isPlaced, useDrawerModel, type BinInfo, type DrawerModel } from '../model'
 import { useEscape, useSelectedBin } from '../selection'
+import b from '../ui/buttons.module.css'
 import { Card, Screen, Skeleton } from './Screen'
 import s from './BinsScreen.module.css'
 
@@ -284,7 +286,7 @@ export default function BinsScreen() {
     () => (model ? sorted(model.bins.filter((info) => matches(info, filters)), filters) : []),
     [model, filters],
   )
-  const info = selected ? model?.byCode.get(selected) : undefined
+  const info = selected && model ? findBin(model, selected) : undefined
   const close = useCallback(() => select(null), [select])
   useEscape(close, Boolean(info) && !phone)
 
@@ -347,6 +349,13 @@ export default function BinsScreen() {
   if (phone) {
     return (
       <Screen title="Bins" subtitle={plural(total, 'bin')}>
+        <div className={s.tools}>
+          <Link to="/improve" className={b.secondary}>
+            <Icon name="improve" size={18} />
+            Improve the layout
+          </Link>
+          <Renumber />
+        </div>
         <FilterBar model={model} filters={filters} set={set} phone />
         {count}
         {shown.length ? <List bins={shown} /> : empty}
@@ -359,7 +368,10 @@ export default function BinsScreen() {
       <div className={s.layout}>
         <div className={s.main}>
           <FilterBar model={model} filters={filters} set={set} phone={false} />
-          {count}
+          <div className={s.countRow}>
+            {count}
+            <Renumber className={b.quiet} />
+          </div>
           {shown.length ? (
             <Table bins={shown} filters={filters} selected={selected} onSort={onSort} onPick={(code) => select(code)} />
           ) : (

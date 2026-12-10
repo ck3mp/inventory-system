@@ -1,5 +1,5 @@
 // Line icons, drawn on a 24-unit grid in the text colour. No icon library: the app needs
-// a dozen, and each is a path or two.
+// a couple of dozen, and each is a path or two.
 
 const PATHS = {
   map: (
@@ -49,6 +49,21 @@ const PATHS = {
       <path d="M20 4v7h-7" />
     </>
   ),
+  edit: (
+    <>
+      <path d="M4 20h4L19 9l-4-4L4 16v4z" />
+      <path d="M13.5 6.5l4 4" />
+    </>
+  ),
+  check: <path d="M5 12.5l4.5 4.5L19 7.5" />,
+  turn: (
+    <>
+      <path d="M4 12a8 8 0 0 1 13.7-5.6L20 9" />
+      <path d="M20 4v5h-5" />
+      <rect x="8" y="12" width="8" height="8" rx="1.5" />
+    </>
+  ),
+  back: <path d="M15 6l-6 6 6 6" />,
 } as const
 
 export type IconName = keyof typeof PATHS

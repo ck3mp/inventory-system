@@ -95,11 +95,18 @@ describe('drawer status', () => {
     expect(screen.getByText("The map can't be drawn")).toBeTruthy()
   })
 
-  it('says when the drawer is read-only because of errors', async () => {
+  it('lists the errors when the file breaks the rules, and nothing can be changed (F10)', async () => {
     serve(view({ state: 'invalid', issues: [error('B1 overlaps B2'), error('B3 floats')] }))
-    open('/map')
+    open('/map?bin=W1')
     expect(await screen.findByText('Drawer file has errors')).toBeTruthy()
-    expect(screen.getByText("2 errors found. The app stays read-only until they're fixed.")).toBeTruthy()
+    expect(screen.getByText(/^2 errors found\. You can look around, but nothing can be changed/)).toBeTruthy()
+    const errors = within(screen.getByRole('list', { name: 'Errors in the drawer file' }))
+    expect(errors.getAllByRole('listitem').map((li) => li.textContent)).toEqual(['B1: B1 overlaps B2', 'B1: B3 floats'])
+    // read-only: no editing, and the actions are off
+    const details = within(screen.getByRole('complementary', { name: 'Bin details' }))
+    expect(details.queryByRole('button', { name: 'Edit W1' })).toBeNull()
+    expect((details.getByRole('button', { name: 'Delete' }) as HTMLButtonElement).disabled).toBe(true)
+    expect((details.getByRole('button', { name: 'Move' }) as HTMLButtonElement).disabled).toBe(true)
   })
 
   it('says nothing when all is well', async () => {

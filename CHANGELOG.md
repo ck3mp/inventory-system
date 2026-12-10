@@ -6,6 +6,35 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Editing a bin, from its details: name, short name, category, usage, size,
+  compartments, contents, keywords and notes. Each field saves when you leave it, and a
+  change the rules don't allow is refused with the reasons. A new category gives the bin
+  a new code: the app asks first, names the code, and says to relabel the bin; the old
+  code still finds it.
+- Remove from drawer (keep the bin with no home) and Delete, each asking first. A bin
+  with others on top says what to lift first instead.
+- Add a bin: the details, then the five best spots on the map, numbered, with their
+  reasons and what each would cover. Or place it by hand: tap, click or drag and it snaps
+  to the nearest spot where it fits, with buttons (and arrow keys) to step it along and
+  turn it, and hatching where it can't go. Or save it with no home. Before and after
+  saving, the app lists the steps to do in the real drawer.
+- Move a bin, the same way. A bin with others on top says which to move first, and comes
+  back to it afterwards.
+- Improve: the drawer's score and the single moves that would lower it, biggest gain
+  first, each drawn on the map with why it's better and the steps. Apply one and the list
+  is worked out again. Also `GET /api/improve` and `inventory improve`.
+- Renumber codes front to back from the Bins screen, with a preview, then the list of
+  bins to relabel. On the iPhone, Improve is on the Bins screen too.
+- A notice for each change made here, saying what it did.
+
+### Changed
+
+- While the drawer file has errors, the banner lists them, and the app is read-only:
+  editing and the actions are off, and Add, Move and Improve say why.
+- A bin that isn't an empty spare must have a usage; the message now says so.
+
 ## [0.2.1] - 2026-12-10
 
 ### Fixed

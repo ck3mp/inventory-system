@@ -142,8 +142,9 @@
     0 8px 20px var(--accent-soft);
 }
 
-/* What to lift first: amber stripes and an amber ring. */
-.tile[data-state='lift'] {
+/* What to lift first, or what a new spot would cover: amber stripes and an amber ring. */
+.tile[data-state='lift'],
+.tile[data-state='covered'] {
   z-index: 2;
   background: repeating-linear-gradient(
     45deg,
@@ -322,4 +323,101 @@
   flex: 1;
   height: 1px;
   background: var(--line);
+}
+
+/* ---- placing a bin ---- */
+
+/* Squares nothing can go in, the bin turned the way it is. */
+.blocked {
+  z-index: 4;
+  border-radius: 4px;
+  background: repeating-linear-gradient(135deg, var(--dash) 0 3px, transparent 3px 7px);
+  pointer-events: none;
+}
+
+.mark {
+  container-type: size;
+  z-index: 5;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--tile-radius);
+  pointer-events: none;
+}
+
+.mark[data-kind='option'] {
+  border: 2px dashed var(--accent);
+  background: color-mix(in oklab, var(--accent) 10%, transparent);
+}
+
+.mark[data-pickable='true'] {
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.mark[data-kind='chosen'] {
+  z-index: 6;
+  border: 2.5px solid var(--accent);
+  background: color-mix(in oklab, var(--accent) 24%, transparent);
+  box-shadow:
+    0 0 0 3px var(--accent-soft),
+    var(--shadow);
+}
+
+/* A suggestion's number, in the corner so the bins under it stay readable. */
+.number {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-pill);
+  background: var(--accent-fill);
+  color: var(--on-accent);
+  box-shadow: var(--shadow);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.markText {
+  composes: ghostText;
+}
+
+@container (max-width: 72px) {
+  .markText {
+    display: none;
+  }
+}
+
+@container (max-width: 30px) or (max-height: 30px) {
+  .number {
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    min-width: 18px;
+    height: 18px;
+    padding: 0 4px;
+    font-size: 0.625rem;
+  }
+}
+
+/* Taps, drags and arrow keys while placing by hand. */
+.placer {
+  position: absolute;
+  inset: 0;
+  z-index: 7;
+  border-radius: inherit;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.placer:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: -3px;
 }

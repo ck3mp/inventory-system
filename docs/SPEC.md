@@ -79,7 +79,7 @@ iPhone: web first, but the phone must work properly.
   frontend's types) uses them, and `schema/drawer.schema.json` is generated from them
   (`python -m inventory.layout.document`). pytest fails if the schema file is out of
   date, and checks that the models and the schema agree on broken files.
-- The command line, `inventory` (`serve [--reload]`, `validate`, `suggest`,
+- The command line, `inventory` (`serve [--reload]`, `validate`, `suggest`, `improve`,
   `--healthcheck`, `--version`), reads the same settings as the app, so `inventory
   validate` in the container checks the live file. Its tools only read the drawer.
 
@@ -88,8 +88,9 @@ iPhone: web first, but the phone must work properly.
   `frontend/.nvmrc`, as Python is in `.python-version`.
 - TanStack Query for fetching and refreshing data, React Router for pages.
 - CSS Modules with CSS custom properties for design tokens. No UI kit.
-- React Aria Components (headless, unstyled) for dialogs, menus, sheets and pickers; they
-  handle touch and iOS well.
+- The browser's own `<dialog>` and `<select>` for dialogs and pickers. iOS handles native
+  controls best (its own picker wheel, focus kept inside a modal dialog), so the app needs
+  no headless component library. Where `showModal` is missing, a dialog opens plainly.
 - Fuse.js for typo-tolerant search in the browser.
 - The Inter font served by the app itself, with no call to Google Fonts.
 - TypeScript types generated from the API's OpenAPI description (`openapi-typescript`) and
@@ -218,7 +219,8 @@ are in `frontend/src/styles/tokens.css`; components use them through CSS Modules
   get the desktop one.
 - **Desktop and iPad:** a sidebar (Map, Levels, Bins, Add, Improve), the map in the
   middle and bin details on the right.
-- **iPhone:** a bottom tab bar (Find, Map, Bins, Add).
+- **iPhone:** a bottom tab bar (Find, Map, Bins, Add). Improve and Renumber are on the
+  Bins screen.
   - Find is the home screen: a large search box. Choosing a result zooms the map to the
     bin, highlights what must be lifted first and says e.g. "Lift W2 and W3".
   - Bin details open as a bottom sheet that can be pulled to half or full height. With
@@ -276,10 +278,14 @@ JavaScript bundle under about 200 KB gzipped.
   "How to reach it" (e.g. "Lift W2, then W3").
 - Inline editing, saved straight away. Editable: name, short name, contents, keywords,
   compartments, usage, notes, category and size.
+  - A field saves when you leave it (or press Enter); Escape puts it back. Saves go one
+    at a time, each with the latest ETag, and a refused one says which rules it breaks.
   - Size changes are checked like any other layout change.
   - **Changing the category gives the bin a new code**, the next one in the new
-    category, never one used before. The old code goes into its previous codes.
-- Actions: Move, Remove from drawer (keep it with no home), Delete.
+    category, never one used before. The old code goes into its previous codes. The app
+    asks first, naming the new code (from a dry run), and says to relabel the bin.
+- Actions: Move, Remove from drawer (keep it with no home), Delete. For a bin with others
+  on top, Remove and Delete say what to lift first instead of offering it.
 
 ### F4. Find (search)
 - One search box. It matches code, name, contents, keywords and previous codes, and
@@ -300,41 +306,54 @@ JavaScript bundle under about 200 KB gzipped.
 - On submit, call `/api/suggest` and draw the top 5 spots on the map as ghost outlines,
   numbered and with their reasons (e.g. "slide under E5 jumper leads").
 - The owner picks a suggestion, places the bin by hand, or saves it with no home.
-  - Hand placement: tap or drag to a spot, then turn the bin. The frontend asks
-    `/api/suggest` for every valid spot (`all: true`), highlights them and snaps to them,
-    so feedback is instant without copying the rules into TypeScript.
+  - Hand placement: tap, click or drag on the map, then turn the bin. The frontend asks
+    `/api/suggest` for every valid spot (`all: true`) and snaps to the nearest, so
+    feedback is instant without copying the rules into TypeScript. Squares no spot
+    covers are hatched. Arrow buttons (and the arrow keys) step to the nearest spot in
+    that direction, R or "Turn it" turns the bin, and Enter puts it there.
   - Why that list is complete: the support rule means every empty space in a valid drawer
     is open from above, so each footprint position has exactly one possible level. The
     server still checks the final save.
 - Show the physical steps to make it real, e.g. "Lift E5 out, drop this in, put E5 back
-  on top".
+  on top". They come from a dry run of the chosen spot, before anything is saved, and
+  again once it is. On the iPhone the steps come before the list of spots.
 
 ### F7. Move a bin
-- Same flow as adding, starting from an existing bin. If bins are on top of it, say which
-  ones must move first and offer to move those.
+- Same flow as adding, starting from an existing bin (`/move/W3`; an old code finds it
+  too). The spot it's in isn't offered. If bins are on top of it, say which ones must
+  move first and offer to move those; once one has moved, the app offers to carry on
+  with this bin (`/move/M4?then=M2`).
 
 ### F8. Renumber codes
 - An explicit action with a preview of the old → new mapping. Previous codes are kept.
   Afterwards, list the bins whose code changed, so their labels can be updated.
+- On the Bins screen, next to the way into Improve. The iPhone's tab bar has no Improve
+  tab, so on the phone both are reached from there.
 
 ### F9. Improve
 - A list of moves that would make the layout better, by the same scoring that ranks
   suggestions (see "Where bins should go" in `docs/LAYOUT_RULES.md`). For each bin, the
   app compares its current spot with the best spot it could move to, scored as if it had
   gone, and lists the biggest gains first.
-- Each move shows where the bin goes, why (e.g. "busy bin, now at the front") and the
-  physical steps. A bin with others on top says which must move first, as in F7.
+- Each move shows where the bin goes, why (e.g. "4 rows nearer the front, uncovers U2"),
+  what it would cover, and the physical steps. It's drawn on the map.
+- Only bins with nothing on top are listed: a buried bin can't move until those on top
+  do, and once they have, it shows up if it's worth moving. A move must gain at least 1
+  point (see `MIN_GAIN` in `inventory/layout/improve.py`).
 - Apply a move with one tap: it is an ordinary move, checked and saved like any other.
   The list is worked out again after each move, because several bins can want the same
   spot.
-- A total for the whole drawer, so each move's effect shows.
-- The API gains `GET /api/improve` for it. Trying the idea on the sample drawer: of 35
-  placed bins, 13 have something on top, and 14 of the other 22 could move somewhere
-  better. Working it out took 0.02 seconds.
+- A total for the whole drawer, so each move's effect shows: each move's gain is exactly
+  how much the total falls (see "Where bins should go" in `docs/LAYOUT_RULES.md`).
+- `GET /api/improve` gives the total and the moves; `inventory improve` prints them. On
+  the sample drawer: of 35 placed bins, 13 have something on top, and 13 of the other 22
+  could move somewhere better. Working it out takes about 0.03 seconds.
 
 ### F10. Health
 - If the file on disk fails validation (e.g. after a hand edit), show a banner listing the
-  errors, and keep the app usable read-only until they're fixed.
+  errors, and keep the app usable read-only until they're fixed: Edit is hidden, the
+  actions are off, and Add, Move and Improve say why. The server refuses changes too
+  (`423 read_only`).
 
 ## API
 
@@ -346,6 +365,7 @@ All endpoints are JSON. Writes need `Content-Type: application/json` and
 | GET | `/api/health` | Version, and the drawer as last read; doesn't check the file |
 | GET | `/api/drawer` | The whole document plus derived data: top view (with visible parts), above/below/sits-on per bin, reach steps, level views, free cells, volume used, current issues. Returns an ETag; answers `304` to a matching `If-None-Match` |
 | GET | `/api/events` | Server-sent events: `changed` when the drawer changes, plus regular heartbeats |
+| GET | `/api/improve` | The drawer's total score and the moves that would lower it, biggest gain first (F9) |
 | POST | `/api/bins` | Add a bin (`placement` or `slide_under` optional). `?dry_run=1` checks without saving |
 | PATCH | `/api/bins/{code}` | Edit the fields listed in F3 (only those) |
 | POST | `/api/bins/{code}/move` | Body `{placement}` or `{slide_under: "E5"}` |
@@ -418,8 +438,8 @@ Each phase is a branch and a PR. CI doesn't run on PRs, so the local checks are 
 | 4 | API | Done: file store (checked on requests that read or change the drawer, never polled; `/api/health` doesn't touch it), live updates for the app's own changes, ETags, backups, change log, every endpoint, API tests, generated TypeScript types. Also the change of direction: a standalone app for organising the drawer, changed only through its API, with no print pack |
 | 5 | Clean-up | Done: removed what was left of the Claude-chat era (see "Clean-up" below) |
 | 6 | Design and shell | Done: mock-up approved, design tokens, desktop and iPhone layouts, manifest and icons, dark mode |
-| 7 | Read features | This PR: F1, F2, F3 (read-only), F4, F5. Release 0.2.0 |
-| 8 | Edit and improve | F3 editing, F6, F7, F8, F9 (Improve), F10 |
+| 7 | Read features | Done: F1, F2, F3 (read-only), F4, F5. Release 0.2.0; 0.2.1 shows depth in From above |
+| 8 | Edit and improve | This PR: F3 editing, F6, F7, F8, F9 (Improve), F10. Release 0.3.0 |
 | 9 | 1.0 | End-to-end tests for the definition of done, iPhone check, NAS docs. Release 1.0.0 |
 
 ### Clean-up

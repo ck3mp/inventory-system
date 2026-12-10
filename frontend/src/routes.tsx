@@ -2,7 +2,9 @@ import type { RouteObject } from 'react-router'
 import BinsScreen from './screens/BinsScreen'
 import FindScreen from './screens/FindScreen'
 import MapScreen from './screens/MapScreen'
-import { AddScreen, ImproveScreen } from './screens/Placeholders'
+import AddScreen from './screens/AddScreen'
+import ImproveScreen from './screens/ImproveScreen'
+import MoveScreen from './screens/MoveScreen'
 import { AppError, Home, NotFound } from './screens/Problems'
 import Shell from './shell/Shell'
 
@@ -19,6 +21,7 @@ export const routes: RouteObject[] = [
       { path: 'levels/:level?', element: <MapScreen levels /> },
       { path: 'bins', element: <BinsScreen /> },
       { path: 'add', element: <AddScreen /> },
+      { path: 'move/:code', element: <MoveScreen /> },
       { path: 'improve', element: <ImproveScreen /> },
       { path: '*', element: <NotFound /> },
     ],

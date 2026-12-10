@@ -4,6 +4,7 @@ import { useDrawerEvents, useDrawerView, useHealth } from '../drawer'
 import { gridSize, percent } from '../format'
 import Icon, { Logo, type IconName } from '../Icon'
 import { useIsPhone } from '../media'
+import { Notify, type NoticeKind } from '../notify'
 import { SearchQuery } from '../search'
 import ChangeNotice, { type Notice } from './ChangeNotice'
 import SearchBox from './SearchBox'
@@ -123,13 +124,18 @@ function TabBar() {
 export default function Shell() {
   const phone = useIsPhone()
   const [notice, setNotice] = useState<Notice | null>(null)
-  useDrawerEvents((text) => setNotice((last) => ({ id: (last?.id ?? 0) + 1, text })))
+  const notify = useCallback(
+    (text: string, kind: NoticeKind = 'outside') => setNotice((last) => ({ id: (last?.id ?? 0) + 1, text, kind })),
+    [],
+  )
+  useDrawerEvents(notify)
   const dismiss = useCallback(() => setNotice(null), [])
   const [query, setQuery] = useState('')
   const search = useMemo(() => ({ query, setQuery }), [query])
 
   return (
     <SearchQuery value={search}>
+      <Notify value={notify}>
       <div className={phone ? s.phone : s.desktop} data-layout={phone ? 'phone' : 'desktop'}>
         <a className={s.skip} href="#content">
           Skip to content
@@ -145,6 +151,7 @@ export default function Shell() {
         {phone && <TabBar />}
         <ChangeNotice notice={notice} onDismiss={dismiss} />
       </div>
+      </Notify>
     </SearchQuery>
   )
 }

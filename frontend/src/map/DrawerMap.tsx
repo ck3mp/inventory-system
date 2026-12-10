@@ -1,4 +1,4 @@
-import { useMemo, useRef, type CSSProperties } from 'react'
+import { useMemo, useRef, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react'
 import { categoryProps } from '../categories'
 import { binLabel, rectangles, shortName } from '../describe'
 import Icon from '../Icon'
@@ -14,8 +14,51 @@ import s from './DrawerMap.module.css'
 // whatever its level. So that a bin at the bottom of a deep gap doesn't look as if it
 // floats at the top, tiles are shaded darker the deeper their top is, and carry the level
 // they sit on.
+//
+// Placing a bin (Add, Move, Improve) draws marks over the map: numbered suggestions, the
+// spot chosen, the bins it would cover and the squares nothing can go in. While placing by
+// hand, a layer over the map turns taps, drags and arrow keys into points for the caller
+// to snap to a valid spot (place/snap.ts).
 
 type Rect = [col: number, row: number, width: number, depth: number]
+
+export interface Mark {
+  key: string
+  rect: Rect
+  /** option: a suggestion; chosen: where the bin would go */
+  kind: 'option' | 'chosen'
+  /** The suggestions' numbers: two can share a footprint (on top, or slid under). */
+  numbers?: number[]
+  /** A label in the middle, e.g. "U7 goes here". */
+  label?: string
+  onPick?: () => void
+}
+
+/** A point in squares from the front-left corner: x across, y towards the back. */
+export type Point = [x: number, y: number]
+
+export interface Placing {
+  /** What the layer is for, for screen readers, with the keys to use. */
+  label: string
+  onPoint: (point: Point, phase: 'down' | 'move' | 'up') => void
+  onKey: (e: KeyboardEvent<HTMLDivElement>) => void
+}
+
+/** Where a pointer is over the grid, in squares, the front being row 1. */
+function pointAt(grid: HTMLElement, clientX: number, clientY: number, cols: number, rows: number): Point {
+  const box = grid.getBoundingClientRect()
+  const style = getComputedStyle(grid)
+  const padX = parseFloat(style.paddingLeft) || 0
+  const padY = parseFloat(style.paddingTop) || 0
+  const gapX = parseFloat(style.columnGap) || 0
+  const gapY = parseFloat(style.rowGap) || 0
+  const pitchX = (box.width - 2 * padX + gapX) / cols
+  const pitchY = (box.height - 2 * padY + gapY) / rows
+  const clamp = (v: number, most: number) => Math.min(Math.max(v, 0), most - 0.001)
+  const x = clamp((clientX - box.left - padX + gapX / 2) / pitchX, cols)
+  const down = clamp((clientY - box.top - padY + gapY / 2) / pitchY, rows)
+  return [x, rows - down]
+}
 
 interface Tile {
   info: BinInfo
@@ -80,17 +123,40 @@ export interface DrawerMapProps {
   zoomable?: boolean
   /** Row and column numbers along the edges. */
   axes?: boolean
-  onPick: (code: string) => void
+  /** Choosing a bin; without it the bins can't be chosen (while placing one). */
+  onPick?: (code: string) => void
+  marks?: Mark[]
+  /** Bins the chosen spot would cover. */
+  covered?: Set<string> | null
+  /** [col, row] of squares nothing can go in. */
+  blocked?: [number, number][] | null
+  /** Placing a bin by hand: taps, drags and keys go to the caller. */
+  placing?: Placing | null
 }
 
-export default function DrawerMap({ model, level, selected, matches, zoomable = false, axes = false, onPick }: DrawerMapProps) {
+export default function DrawerMap({
+  model,
+  level,
+  selected,
+  matches,
+  zoomable = false,
+  axes = false,
+  onPick,
+  marks,
+  covered,
+  blocked,
+  placing,
+}: DrawerMapProps) {
   const { cols, rows } = model
   const tiles = useMemo(() => tilesFor(model, level), [model, level])
   const chosen = selected ? model.byCode.get(selected) : undefined
   const lift = new Set(chosen && isPlaced(chosen) ? chosen.facts.lift.flat() : [])
-  const focusing = Boolean(chosen) || matches != null
+  // While placing, every bin stays clear: they're what the new spot is judged against.
+  const focusing = (Boolean(chosen) || matches != null) && !marks?.length
   const viewport = useRef<HTMLDivElement>(null)
-  const { zoom, reset } = useZoom(viewport, zoomable, chosen?.code ?? null)
+  const dragging = useRef(false)
+  const { zoom, reset } = useZoom(viewport, zoomable && !placing, chosen?.code ?? null)
+  const point = (e: PointerEvent<HTMLDivElement>) => pointAt(e.currentTarget.parentElement!, e.clientX, e.clientY, cols, rows)
 
   const place = ([c, r, w, d]: Rect): CSSProperties => ({
     gridColumn: `${c} / span ${w}`,
@@ -99,11 +165,13 @@ export default function DrawerMap({ model, level, selected, matches, zoomable = 
   const stateOf = (code: string) =>
     code === chosen?.code
       ? 'selected'
-      : lift.has(code)
-        ? 'lift'
-        : focusing && !matches?.has(code)
-          ? 'faded'
-          : undefined
+      : covered?.has(code)
+        ? 'covered'
+        : lift.has(code)
+          ? 'lift'
+          : focusing && !matches?.has(code)
+            ? 'faded'
+            : undefined
 
   // The chosen bin can't be seen here: outline where it is.
   const shown = tiles.some((t) => t.info.code === chosen?.code)
@@ -156,7 +224,7 @@ export default function DrawerMap({ model, level, selected, matches, zoomable = 
                     className={s.tile}
                     data-kind={kind}
                     data-state={state}
-                    onClick={() => onPick(info.code)}
+                    onClick={onPick && (() => onPick(info.code))}
                     aria-hidden="true"
                     {...props}
                   >
@@ -169,20 +237,24 @@ export default function DrawerMap({ model, level, selected, matches, zoomable = 
                 )
               }
               const below = isPlaced(info) ? info.facts.below : []
+              const label = kind === 'pass' ? `${binLabel(info)}, coming up from level ${tile.from}` : binLabel(info)
+              const common = {
+                className: s.tile,
+                'data-kind': kind,
+                'data-state': state,
+                'data-depth': fromAbove && levels ? model.levels - levels[1] : undefined,
+                'data-code': info.code,
+                'data-focus': state === 'selected' ? info.code : undefined,
+                ...props,
+              }
+              const Tag = onPick ? 'button' : 'span'
               return (
-                <button
+                <Tag
                   key={`${info.code}-${kind}`}
-                  type="button"
-                  className={s.tile}
-                  data-kind={kind}
-                  data-state={state}
-                  data-depth={fromAbove && levels ? model.levels - levels[1] : undefined}
-                  data-code={info.code}
-                  data-focus={state === 'selected' ? info.code : undefined}
-                  aria-label={kind === 'pass' ? `${binLabel(info)}, coming up from level ${tile.from}` : binLabel(info)}
-                  aria-pressed={state === 'selected'}
-                  onClick={() => onPick(info.code)}
-                  {...props}
+                  {...common}
+                  {...(onPick
+                    ? { type: 'button' as const, 'aria-label': label, 'aria-pressed': state === 'selected', onClick: () => onPick(info.code) }
+                    : { role: 'img', 'aria-label': label })}
                 >
                   <span className={s.inner}>
                     <span className={s.head}>
@@ -197,13 +269,54 @@ export default function DrawerMap({ model, level, selected, matches, zoomable = 
                     {kind === 'top' && below.length > 0 && <span className={s.note}>under: {below.join(', ')}</span>}
                     {kind === 'pass' && <span className={s.note}>from level {tile.from}</span>}
                   </span>
-                </button>
+                </Tag>
               )
             })}
             {chosen && ghostRect && (
               <span className={s.ghost} style={place(ghostRect)} data-focus={chosen.code} aria-hidden="true">
                 <span className={s.ghostText}>{ghostText}</span>
               </span>
+            )}
+            {blocked?.map(([c, r]) => (
+              <span key={`blocked-${c}-${r}`} className={s.blocked} style={place([c, r, 1, 1])} aria-hidden="true" />
+            ))}
+            {marks?.map((mark) => (
+              <span
+                key={mark.key}
+                className={s.mark}
+                data-kind={mark.kind}
+                data-pickable={Boolean(mark.onPick)}
+                data-focus={mark.kind === 'chosen' ? 'chosen' : undefined}
+                style={place(mark.rect)}
+                onClick={mark.onPick}
+                aria-hidden="true"
+              >
+                {mark.numbers && mark.numbers.length > 0 && <span className={s.number}>{mark.numbers.join(' · ')}</span>}
+                {mark.label && <span className={s.markText}>{mark.label}</span>}
+              </span>
+            ))}
+            {placing && (
+              <div
+                className={s.placer}
+                role="application"
+                tabIndex={0}
+                aria-label={placing.label}
+                onKeyDown={placing.onKey}
+                onPointerDown={(e) => {
+                  dragging.current = true
+                  e.currentTarget.setPointerCapture?.(e.pointerId)
+                  placing.onPoint(point(e), 'down')
+                }}
+                onPointerMove={(e) => dragging.current && placing.onPoint(point(e), 'move')}
+                onPointerUp={(e) => {
+                  if (!dragging.current) return
+                  dragging.current = false
+                  placing.onPoint(point(e), 'up')
+                }}
+                onPointerCancel={() => {
+                  dragging.current = false
+                }}
+              />
             )}
           </div>
         </div>
