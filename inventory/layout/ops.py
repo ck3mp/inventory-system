@@ -21,11 +21,10 @@ from __future__ import annotations
 
 import copy
 import datetime as dt
-import re
 from dataclasses import dataclass, field
 from typing import cast
 
-from . import derive, document, model, validate
+from . import derive, model, validate
 
 # What the app's bin panel may change (spec F3). Where a bin sits changes
 # with move_bin; its code changes with renumber or a change of category.
@@ -103,25 +102,19 @@ def add_bin(
     compartments: int | None = None,
     keywords: object = (),
     notes: str = "",
-    code: str | None = None,
     placement: dict | None = None,
     slide_under: str | None = None,
 ) -> Change:
     """A new bin: with a placement, slid under a top bin, or with neither (no home yet).
 
-    `size` is a dict, a (width, depth, height) triple or text like "2x2x1". `code`
-    defaults to the next free one in the category (see next_code).
+    `size` is a dict, a (width, depth, height) triple or text like "2x2x1". Its code is
+    the next one in its category, never one that's been used (see next_code).
     """
     if placement is not None and slide_under is not None:
         raise EditError("Give a placement or a bin to slide under, not both.")
     data = _start(data)
     category = cast(str, clean(data, "category", category))
-    if code is None:
-        code = next_code(data, category)
-    elif not (isinstance(code, str) and re.match(document.CODE_PATTERN, code)):
-        raise EditError(f"{code!r} isn't a code like {category}12.")
-    if code in _bins(data):
-        raise EditError(f"{code} already exists.")
+    code = next_code(data, category)
     name = cast(str, clean(data, "name", name))
     b = {
         "code": code,

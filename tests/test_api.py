@@ -12,7 +12,7 @@ from inventory import __version__
 from inventory.api import openapi
 from inventory.api.app import create_app
 from inventory.config import Config, parse_allowed_hosts
-from inventory.layout import model
+from inventory.layout import improve, model
 from tests.drawers import FIXTURE, bin_, edit_outside, tiny
 
 
@@ -210,6 +210,64 @@ def test_files_outside_the_build_are_never_served(drawer, static_dir):
         assert "outside" not in r.text, path
 
 
+@pytest.mark.parametrize(
+    "path",
+    [
+        "/%00",  # a null byte, which no file name can hold
+        "/bins/%00/x",
+        "/" + "a" * 300,  # longer than a file name can be
+        "/" + "/".join(["a" * 200] * 30),  # longer than a path can be
+    ],
+)
+def test_a_path_no_file_could_have_is_a_page_like_any_other(drawer, static_dir, path):
+    r = client(drawer, static_dir=static_dir).get(path)
+    assert r.status_code == 200 and "<title>app</title>" in r.text
+
+
+# ---- compression --------------------------------------------------------------------------
+
+PLAIN = {"Accept-Encoding": "identity"}  # the test client asks for gzip unless told not to
+
+
+def test_the_drawer_is_sent_compressed_to_a_browser_that_takes_gzip(drawer):
+    c = client(drawer)
+    plain = c.get("/api/drawer", headers=PLAIN)
+    assert "content-encoding" not in plain.headers
+    packed = c.get("/api/drawer")
+    assert packed.headers["content-encoding"] == "gzip"
+    assert "Accept-Encoding" in packed.headers["vary"]  # so a cache keeps the two apart
+    assert int(packed.headers["content-length"]) < len(plain.content) / 3
+    assert packed.json() == plain.json()
+    # the ETag is the file's, whichever way it's sent, so If-None-Match still works
+    assert packed.headers["etag"] == plain.headers["etag"]
+    assert (
+        c.get("/api/drawer", headers={"If-None-Match": packed.headers["etag"]}).status_code == 304
+    )
+
+
+def test_small_answers_are_sent_as_they_are(drawer):
+    r = client(drawer).get("/api/health")
+    assert r.status_code == 200 and "content-encoding" not in r.headers
+
+
+def test_the_built_app_is_sent_compressed_but_not_its_fonts(drawer, static_dir):
+    script = "console.log('the app');\n" * 200
+    (static_dir / "assets" / "index-def456.js").write_text(script, encoding="utf-8")
+    page = "<!doctype html><title>app</title>" + "<p>a page of the app</p>" * 100
+    (static_dir / "index.html").write_text(page, encoding="utf-8")
+    font = bytes(range(256)) * 16  # a real one is compressed already
+    (static_dir / "assets" / "inter-latin-def456.woff2").write_bytes(font)
+    c = client(drawer, static_dir=static_dir)
+    js = c.get("/assets/index-def456.js")
+    assert js.headers["content-encoding"] == "gzip" and js.text == script
+    assert js.headers["cache-control"] == "public, max-age=31536000, immutable"
+    for path in ("/", "/bins/W1"):
+        r = c.get(path)
+        assert r.headers["content-encoding"] == "gzip" and r.text == page
+    woff = c.get("/assets/inter-latin-def456.woff2")
+    assert "content-encoding" not in woff.headers and woff.content == font
+
+
 # ---- derived data -------------------------------------------------------------------------
 
 
@@ -223,6 +281,7 @@ def test_the_drawer_comes_with_what_is_derived_from_it(drawer):
         "levels": 4,
     }
     assert d["counts"] == {"bins": 36, "placed": 35, "unplaced": 1, "on_top": 22, "buried": 13}
+    assert d["spares_category"] == "Z"  # the app offers "Empty spare" for these bins only
     m1 = d["bins"]["M1"]
     assert m1["placed"] and m1["carries"] == ["U1"] and m1["reach"] == "Lift U1"
     assert d["bins"]["X6"] == {"code": "X6", "placed": False, "lift": [], "reach": "No home yet"}
@@ -321,6 +380,20 @@ def test_bodies_must_be_json(drawer):
     assert r.status_code == 415 and r.json()["error"] == "unsupported_media_type"
     r = c.patch("/api/bins/B1", content=b'{"usage": 2}', headers={"If-Match": etag_of(c)})
     assert r.status_code == 415
+
+
+def test_a_new_bin_cant_choose_its_code(drawer):
+    """The code is always the next one in the category, so it starts with the category's
+    letter and is never one an old label might still carry."""
+    c = client(drawer)
+    body = {"name": "x", "category": "U", "size": SMALL, "usage": 2, "code": "W9"}
+    for url in ("/api/bins", "/api/bins?dry_run=1"):
+        r = c.post(url, json=body, headers={"If-Match": etag_of(c)})
+        assert r.status_code == 422 and r.json()["error"] == "bad_input"
+        assert [(i["code"], i["message"]) for i in r.json()["issues"]] == [
+            ("code", "Extra inputs are not permitted")
+        ]
+    assert drawer.read_bytes() == FIXTURE.read_bytes()
 
 
 def test_a_request_that_doesnt_make_sense_is_422_with_the_reasons(drawer):
@@ -483,7 +556,10 @@ def test_suggest_homes_for_a_new_bin_and_every_one_is_valid(drawer):
     spots = c.post("/api/suggest", json=new).json()["spots"]
     assert len(spots) == 5
     assert [s["score"] for s in spots] == sorted(s["score"] for s in spots)
-    assert spots[0]["reason"].startswith("cols ")
+    # where it is and how the bin gets there, apart and as one line
+    assert spots[0]["where"] == "cols 9\u201310, rows 1\u20132, level 2"
+    assert spots[0]["how"] == "on top of M1 Fuses & plug tops; covers M1"
+    assert all(s["reason"] == f"{s['where']}: {s['how']}" for s in spots)
     every = c.post("/api/suggest", json={**new, "all": True}).json()["spots"]
     assert len(every) > 5 and every[:5] == spots
     for s in every:  # placing the bin at any of them passes the rules
@@ -550,7 +626,9 @@ def test_improve_lists_moves_and_applying_one_lowers_the_total(drawer):
     first = body["moves"][0]
     assert first["code"] == "U3" and first["gain"] == pytest.approx(41.6)
     assert first["why"][0] == "4 rows nearer the front"
-    assert first["spot"]["reason"].startswith("cols 9\u201310, rows 1\u20132, level 2")
+    assert first["spot"]["where"] == "cols 9\u201310, rows 1\u20132, level 2"
+    assert first["spot"]["how"] == "on top of M1 Fuses & plug tops; covers M1"
+    assert first["spot"]["reason"] == f"{first['spot']['where']}: {first['spot']['how']}"
     assert first["steps"] == ["Take U3 out", "Put U3 on top of M1"]
     r = c.post(
         "/api/bins/U3/move",
@@ -562,6 +640,19 @@ def test_improve_lists_moves_and_applying_one_lowers_the_total(drawer):
     assert after["total"] == pytest.approx(first["total"])
     assert after["total"] < body["total"]
     assert "U3" not in [m["code"] for m in after["moves"]]
+
+
+def test_improve_is_worked_out_again_only_when_the_drawer_changes(drawer, monkeypatch):
+    calls = []
+    real = improve.improve
+    monkeypatch.setattr(improve, "improve", lambda data: calls.append(1) or real(data))
+    c = client(drawer)
+    first = c.get("/api/improve").json()
+    assert c.get("/api/improve").json() == first and len(calls) == 1
+    r = c.patch("/api/bins/B1", json={"usage": 2}, headers={"If-Match": first["etag"]})
+    assert r.status_code == 200
+    after = c.get("/api/improve").json()
+    assert after["etag"] == r.json()["etag"] != first["etag"] and len(calls) == 2
 
 
 # ---- read-only and missing ------------------------------------------------------------------

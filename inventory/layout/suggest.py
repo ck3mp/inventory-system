@@ -52,10 +52,14 @@ class Spot:
     lifts: str | None = None  # slide_under: the bin that goes back on top
     parts: dict = field(default_factory=dict)
 
-    def describe(self, dr: model.Drawer) -> str:
+    def where(self) -> str:
+        """'cols 9-10, rows 1-2, level 2', with en dashes, and ' (turned 90°)' if so."""
         cols = derive.span("col", self.col, self.col + self.w - 1)
         rows = derive.span("row", self.row, self.row + self.d - 1)
-        where = f"{cols}, {rows}, level {self.level}" + (" (turned 90°)" if self.rotated else "")
+        return f"{cols}, {rows}, level {self.level}" + (" (turned 90°)" if self.rotated else "")
+
+    def how(self, dr: model.Drawer) -> str:
+        """What the bin goes on or under there, and what it would cover."""
 
         def name(c: str) -> str:
             return f"{c} {dr.bins[c]['name']}"
@@ -63,7 +67,7 @@ class Spot:
         if self.kind == "slide_under" and self.lifts:
             lift = self.lifts
             return (
-                f"{where}: slide it under {name(lift)} "
+                f"slide it under {name(lift)} "
                 f"(lift {lift} out, drop this in, put {lift} back on top)"
             )
         base = (
@@ -71,10 +75,15 @@ class Spot:
             if self.level == 1
             else "on top of " + ", ".join(name(c) for c in self.sits_on)
         )
-        cov = f"; covers {', '.join(self.covers)}" if self.covers else ""
-        return f"{where}: {base}{cov}"
+        return base + (f"; covers {', '.join(self.covers)}" if self.covers else "")
 
-    def to_dict(self) -> dict:
+    def describe(self, dr: model.Drawer) -> str:
+        """The two as one line: 'cols 9-10, rows 1-2, level 2: on top of M1 Fuses'."""
+        return f"{self.where()}: {self.how(dr)}"
+
+    def to_dict(self, dr: model.Drawer) -> dict:
+        """As `--json` prints it and the API sends it. `reason` is `where` and `how` as
+        one line; use the two when they're shown apart."""
         return {
             "kind": self.kind,
             "placement": {
@@ -88,6 +97,9 @@ class Spot:
             "lifts": self.lifts,
             "score": round(self.score, 2),
             "score_parts": {k: round(v, 2) for k, v in self.parts.items()},
+            "where": self.where(),
+            "how": self.how(dr),
+            "reason": self.describe(dr),
         }
 
 
@@ -284,7 +296,7 @@ def main(argv: list[str], drawer: str) -> int:
         return 2
     dr = model.Drawer(data)
     if a.json:
-        print(json.dumps([s.to_dict() for s in spots], indent=2))
+        print(json.dumps([s.to_dict(dr) for s in spots], indent=2, ensure_ascii=False))
     else:
         if not spots:
             print(

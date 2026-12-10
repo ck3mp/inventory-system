@@ -27,6 +27,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 SCHEMA_PATH = Path(__file__).resolve().parents[2] / "schema" / "drawer.schema.json"
 CODE_PATTERN = r"^[A-Z][0-9]+$"
+SPARES = "Z"  # the category for empty spare bins, the only ones that may have no usage
 
 
 @dataclass(frozen=True)

@@ -22,7 +22,6 @@ from collections.abc import Callable, MutableMapping
 
 from . import __version__
 from .config import Config, ConfigError
-from .layout import improve, suggest, validate
 from .logfile import DailyFileHandler
 
 LOG_FORMAT = "%(asctime)s %(levelname)-7s %(name)-9s %(message)s"
@@ -33,11 +32,12 @@ HEALTHCHECK_TIMEOUT_S = 4.0  # the image's HEALTHCHECK allows 5 s
 # are cut off when this runs out.
 SHUTDOWN_GRACE_S = 3
 
-# Each takes the command as typed and the drawer file to use when none is given.
-TOOLS: dict[str, Callable[[list[str], str], int]] = {
-    "validate": validate.main,
-    "suggest": suggest.main,
-    "improve": improve.main,
+# The layout tools, and what each is for. They're imported when one runs, not here: the
+# image's health check starts this module every 30 seconds and needs none of them.
+TOOLS = {
+    "validate": "check the drawer against the rules",
+    "suggest": "suggest homes for a new or moved bin",
+    "improve": "list moves that would make the layout better",
 }
 
 _logging_configured = False
@@ -123,12 +123,20 @@ def _healthcheck() -> int:
 
 def _run_tool(name: str, args: list[str]) -> int:
     """Run a layout tool against the app's drawer file unless one is given."""
+    from .layout import improve, suggest, validate
+
     try:
         drawer = str(Config.from_env().drawer_file)
     except ConfigError as e:
         print(f"config error: {e}", file=sys.stderr)
         return 1
-    return TOOLS[name]([f"inventory {name}", *args], drawer)
+    # Each takes the command as typed and the drawer file to use when none is given.
+    tools: dict[str, Callable[[list[str], str], int]] = {
+        "validate": validate.main,
+        "suggest": suggest.main,
+        "improve": improve.main,
+    }
+    return tools[name]([f"inventory {name}", *args], drawer)
 
 
 def _serve(cfg: Config, reload: bool) -> int:
@@ -215,11 +223,7 @@ def main(argv: list[str] | None = None) -> int:
     sub = ap.add_subparsers(dest="command", metavar="COMMAND")
     serve = sub.add_parser("serve", help="run the web app")
     serve.add_argument("--reload", action="store_true", help="restart on code changes (dev)")
-    for name, what in (
-        ("validate", "check the drawer against the rules"),
-        ("suggest", "suggest homes for a new or moved bin"),
-        ("improve", "list moves that would make the layout better"),
-    ):
+    for name, what in TOOLS.items():
         sub.add_parser(name, help=what, add_help=False)
     args = ap.parse_args(rest)
 

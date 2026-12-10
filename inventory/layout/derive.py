@@ -12,6 +12,7 @@ and levels as in drawer.json:
       "bins":       {code: facts, ...}  (see bin_facts)
       "levels":     [{"level": 1, "start": [codes], "pass": [{"code", "from"}]}, ...],
       "free_cells": [[col, row], ...]   floor squares with nothing on them,
+      "spares_category": "Z"            the category whose bins may have no usage,
       "volume":     {"used", "total"}   in cube units,
       "counts":     {"bins", "placed", "unplaced", "on_top", "buried"},
     }
@@ -24,7 +25,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from . import model
+from . import document, model
 
 
 def code_order(data: dict) -> Callable[[str], tuple[int, int, str]]:
@@ -174,6 +175,7 @@ def derive(data: dict, drawer_id: str | None = None) -> dict:
         "bins": bins,
         "levels": [level_view(dr, n) for n in range(1, dr.levels + 1)],
         "free_cells": sorted([i + 1, j + 1] for i, j in dr.free_cells()),
+        "spares_category": document.SPARES,
         "volume": {"used": dr.volume_used(), "total": dr.cols * dr.rows * dr.levels},
         "counts": {
             "bins": len(codes),

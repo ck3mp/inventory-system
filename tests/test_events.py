@@ -76,6 +76,9 @@ def test_live_updates_for_the_apps_changes_and_outside_edits(server):
             assert stream.headers["content-type"].startswith("text/event-stream")
             assert stream.headers["cache-control"] == "no-cache"
             assert stream.headers["x-accel-buffering"] == "no"  # proxies mustn't buffer it
+            # asked for gzip like any browser, but a stream is sent as it is, at once
+            assert "gzip" in stream.request.headers["accept-encoding"]
+            assert "content-encoding" not in stream.headers
             received = events(stream.iter_lines())
 
             name, data = next(received)

@@ -120,13 +120,6 @@ def test_a_new_code_skips_numbers_used_before():
     assert "A8" in codes(change.data)
 
 
-def test_add_refuses_a_code_that_is_taken_or_malformed():
-    with pytest.raises(ops.EditError, match="A1 already exists"):
-        ops.add_bin(stack(), name="x", category="A", size="1x1x1", usage=2, code="A1")
-    with pytest.raises(ops.EditError, match="isn't a code"):
-        ops.add_bin(stack(), name="x", category="A", size="1x1x1", usage=2, code="a1")
-
-
 def test_add_refuses_bad_values():
     base = {"name": "x", "category": "A", "size": "1x1x1", "usage": 2}
     for change, message in [

@@ -6,8 +6,21 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- The app sends its pages, scripts, styles and the drawer's JSON gzipped. On the sample
+  drawer the first load falls from about 515 kB to about 155 kB, and the drawer, fetched
+  again after every change, from 24 kB to 4 kB. Live updates and fonts go as they are.
+- Each suggested spot says `where` it is and `how` the bin gets there as separate fields,
+  in the API and in `inventory suggest --json`. `reason` is still the two as one line.
+- The drawer's derived data names the category for empty spares (`spares_category`).
+
 ### Changed
 
+- Improve is worked out once per version of the drawer, not on every request: about
+  30 ms the first time on the sample drawer and 1 ms after that.
+- The health check, which runs every 30 seconds, no longer loads the rules library. It
+  starts in a little over half the time: 39 ms against 71 ms on a Mac.
 - A bin being moved is no longer offered the spot it's already in, in the app, the API or
   `inventory suggest`. Turning it where it stands and swapping it with the bin under it
   are still offered.
@@ -23,8 +36,16 @@ All notable changes to this project are recorded here. The format follows
   always has. The "Drawer file has errors" banner now says what to do, restore a backup
   and reload the page, and no longer suggests correcting the file by hand.
 
+### Removed
+
+- `code` in `POST /api/bins`. It let a new bin take a code from another category, or one
+  an old label still carries. A new bin's code is always the next one in its category;
+  the app never sent the field.
+
 ### Fixed
 
+- A page address with a null byte, or one longer than a file name can be, gets the app
+  like any other address. It used to answer 500 and log a traceback.
 - `inventory validate`, `suggest` and `improve` say what's wrong, instead of ending in a
   traceback, when the drawer file is missing, isn't JSON or has the wrong shape. So does
   `suggest` for a bin that doesn't exist, a size like `2x2`, or a usage or category the

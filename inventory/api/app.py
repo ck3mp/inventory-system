@@ -16,6 +16,7 @@ from typing import Any
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, HTMLResponse, Response
 from fastapi.staticfiles import StaticFiles
+from starlette.middleware.gzip import GZipMiddleware
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from .. import __version__
@@ -29,6 +30,8 @@ log = logging.getLogger("api")
 # fill the gap, so the app's Inter font would go out as text/plain.
 mimetypes.add_type("font/woff2", ".woff2")
 mimetypes.add_type("application/manifest+json", ".webmanifest")
+
+COMPRESS_FROM_BYTES = 1024  # anything smaller isn't worth compressing
 
 NO_FRONTEND_HTML = """<!doctype html>
 <html lang="en"><meta charset="utf-8"><title>Inventory</title>
@@ -60,9 +63,13 @@ def create_app(cfg: Config | None = None) -> FastAPI:
         # frontend's generated types have plain names.
         separate_input_output_schemas=False,
     )
-    app.state.cfg = cfg
     app.state.store = store
-    # Requests naming any other host are refused, which stops DNS rebinding.
+    # The drawer's JSON and the built pages, scripts and styles go out gzipped: about a
+    # third of the size. The middleware leaves alone what wouldn't gain, such as the
+    # fonts, and the live updates, which are a stream.
+    app.add_middleware(GZipMiddleware, minimum_size=COMPRESS_FROM_BYTES)
+    # Requests naming any other host are refused, which stops DNS rebinding. Added last,
+    # so it runs first.
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=list(cfg.allowed_hosts))
     errors.register(app)
     app.include_router(routes.router)
@@ -98,8 +105,18 @@ def _mount_frontend(app: FastAPI, static_dir: Path | None) -> None:
     def frontend(path: str) -> FileResponse:
         if path == "api" or path.startswith("api/"):
             raise HTTPException(status_code=404)
+        # Every path that isn't a file in the build is a page of the single-page app.
+        file = _file_in(root, path) if path else None
+        return FileResponse(file or index, headers={"Cache-Control": "no-cache"})
+
+
+def _file_in(root: Path, path: str) -> Path | None:
+    """The file at `path` under `root`. None if there isn't one, if the path leads
+    outside `root`, or if no file could have that path (a null byte, a name too long)."""
+    try:
         candidate = (root / path).resolve()
-        if path and candidate.is_relative_to(root) and candidate.is_file():
-            return FileResponse(candidate, headers={"Cache-Control": "no-cache"})
-        # Every other path is a page of the single-page app.
-        return FileResponse(index, headers={"Cache-Control": "no-cache"})
+        if candidate.is_relative_to(root) and candidate.is_file():
+            return candidate
+    except (OSError, ValueError):
+        pass
+    return None

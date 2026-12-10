@@ -1,6 +1,8 @@
 import json
 import logging
 import shutil
+import subprocess
+import sys
 import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
@@ -93,6 +95,25 @@ def test_healthcheck_asks_the_running_app(monkeypatch):
         _Health.status = 200
         server.shutdown()
     assert cli.main(["--healthcheck"]) == 1  # nothing listening any more
+
+
+def test_the_health_check_starts_without_the_rules_library():
+    """Docker runs it every 30 seconds, and it needs none of the layout tools or the
+    models behind them. In a new process, because these tests have loaded them all."""
+    code = (
+        "import sys, inventory.cli\n"
+        "print(sorted(m for m in sys.modules if m.startswith(('inventory.layout', 'pydantic'))))"
+    )
+    done = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True)
+    assert done.stdout.strip() == "[]"
+
+
+def test_suggest_as_json_has_each_spots_text_in_two_parts(drawer, capsys):
+    assert cli.main(["suggest", "--move", "X3", "--top", "1", "--json"]) == 0
+    [spot] = json.loads(capsys.readouterr().out)
+    assert spot["where"] == "cols 6\u20137, rows 3\u20134, level 2"
+    assert spot["how"].startswith("slide it under N2 RJ45 crimper (lift N2 out, ")
+    assert spot["reason"] == f"{spot['where']}: {spot['how']}"
 
 
 def test_tools_use_the_apps_drawer_file(drawer, capsys):

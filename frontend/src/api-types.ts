@@ -290,11 +290,6 @@ export interface components {
              * @default
              */
             notes?: string;
-            /**
-             * Code
-             * @description Defaults to the next free code
-             */
-            code?: string | null;
             placement?: components["schemas"]["PlacementIn"] | null;
             /**
              * Slide Under
@@ -517,6 +512,11 @@ export interface components {
                 number,
                 number
             ][];
+            /**
+             * Spares Category
+             * @description The category for empty spares, the only bins that may have no usage
+             */
+            spares_category: string;
             volume: components["schemas"]["Volume"];
             counts: components["schemas"]["Counts"];
         };
@@ -942,8 +942,18 @@ export interface components {
                 [key: string]: number;
             };
             /**
+             * Where
+             * @description e.g. "cols 9-10, rows 1-2, level 2", with en dashes
+             */
+            where: string;
+            /**
+             * How
+             * @description e.g. "on top of M1 Fuses; covers M1"
+             */
+            how: string;
+            /**
              * Reason
-             * @description e.g. "cols 9-10, rows 1-2, level 2: on top of M1 Fuses"
+             * @description The two as one line: `where`, a colon, `how`
              */
             reason: string;
         };
