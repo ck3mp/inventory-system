@@ -6,6 +6,18 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-10
+
+### Added
+
+- End-to-end tests for the definition of done, in desktop Chrome and in WebKit as an
+  iPhone, against the real backend: adding the example bin from the suggestions, placing
+  by hand, the server refusing overlapping, floating and tipping placements and moves of
+  buried bins, applying an Improve move, restoring a backup, and Find, the map and a
+  bin's details on the phone. CI runs them before publishing an image.
+- The README says how to update on the NAS, stay on a release, go back to an earlier
+  version and check the app is healthy, with the Synology commands.
+
 ## [0.3.0] - 2026-12-10
 
 ### Added
@@ -232,7 +244,8 @@ All notable changes to this project are recorded here. The format follows
   the design and iPhone requirements, testing and the phase plan. `CLAUDE.md` and
   `README.md` were rewritten to match.
 
-[Unreleased]: https://github.com/ck3mp/inventory-system/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/ck3mp/inventory-system/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/ck3mp/inventory-system/compare/v0.3.0...v1.0.0
 [0.3.0]: https://github.com/ck3mp/inventory-system/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/ck3mp/inventory-system/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/ck3mp/inventory-system/compare/v0.1.0...v0.2.0

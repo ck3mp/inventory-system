@@ -137,7 +137,9 @@ Exactly as smartthings-pushover, except where marked.
   - The test job runs `uv lock --check`, checks that a tag matches the version, then ruff
     (lint and format), mypy and pytest.
   - A frontend job runs `npm ci`, then the frontend's lint, type check, tests and build
-    *(new)*. The publish job waits for both.
+    *(new)*.
+  - An end-to-end job runs the Playwright tests against the backend serving the built
+    app *(new)*. The publish job waits for all three.
   - The publish job builds amd64 and arm64 images and pushes them to GHCR, tagged
     `latest`, `sha-…`, `X.Y.Z` and `X.Y`.
   - Actions are pinned by commit hash.
@@ -422,7 +424,12 @@ read-only tools use the same functions. A future Claude client uses these endpoi
   sample drawer as the API serves it (`frontend/src/test/sample-view.json`, written with
   the OpenAPI description; pytest checks it's current).
 - **End to end:** Playwright on desktop Chromium and on WebKit with an iPhone profile,
-  covering the definition of done.
+  covering the definition of done (`npm run e2e` in `frontend/`). The tests start the
+  real backend on a copy of the sample drawer and put the sample back before each test.
+  Placing by hand is aimed at a full stack, the edge of a bin a new one could tip into,
+  and open floor; the server's own refusals are tested by rewriting the page's requests
+  to overlapping, floating and tipping placements, and to moving a bin with others on
+  top. Each test checks the file afterwards with `inventory validate`.
 - **Before 1.0:** a check on a real iPhone, in Safari and from the home screen.
 
 ## Plan
@@ -439,8 +446,8 @@ Each phase is a branch and a PR. CI doesn't run on PRs, so the local checks are 
 | 5 | Clean-up | Done: removed what was left of the Claude-chat era (see "Clean-up" below) |
 | 6 | Design and shell | Done: mock-up approved, design tokens, desktop and iPhone layouts, manifest and icons, dark mode |
 | 7 | Read features | Done: F1, F2, F3 (read-only), F4, F5. Release 0.2.0; 0.2.1 shows depth in From above |
-| 8 | Edit and improve | This PR: F3 editing, F6, F7, F8, F9 (Improve), F10. Release 0.3.0 |
-| 9 | 1.0 | End-to-end tests for the definition of done, iPhone check, NAS docs. Release 1.0.0 |
+| 8 | Edit and improve | Done: F3 editing, F6, F7, F8, F9 (Improve), F10. Release 0.3.0 |
+| 9 | 1.0 | This PR: end-to-end tests for the definition of done in CI, NAS docs (updating, versions, going back). The owner checks a real iPhone. Release 1.0.0 |
 
 ### Clean-up
 

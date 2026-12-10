@@ -19,6 +19,9 @@ build/
 
 # Frontend
 node_modules/
+frontend/e2e/.data/
+frontend/e2e/.results/
+frontend/playwright-report/
 
 # OS
 .DS_Store
