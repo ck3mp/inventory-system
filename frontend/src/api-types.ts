@@ -209,6 +209,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/improve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Improve Layout
+         * @description Moves that would make the layout better, biggest gain first, and the drawer's total
+         *     (lower is better) by the scoring that ranks suggestions. A move's gain is how much the
+         *     total falls. Apply one with `POST /api/bins/{code}/move`, then ask again: several bins
+         *     can want the same spot. Bins with others on top aren't listed until those move.
+         */
+        get: operations["improve_layout_api_improve_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/validate": {
         parameters: {
             query?: never;
@@ -611,6 +634,58 @@ export interface components {
             version: string;
             drawer: components["schemas"]["DrawerStatus"];
         };
+        /** ImproveMove */
+        ImproveMove: {
+            /** Code */
+            code: string;
+            /**
+             * Gain
+             * @description How much the drawer's total falls
+             */
+            gain: number;
+            /**
+             * Total
+             * @description The drawer's total afterwards
+             */
+            total: number;
+            /** @description How much each part falls; negative if it rises */
+            parts: components["schemas"]["ScoreParts"];
+            /**
+             * Why
+             * @description What gets better, biggest first: "3 rows nearer the front"
+             */
+            why: string[];
+            spot: components["schemas"]["Spot"];
+            /**
+             * Summary
+             * @description The change log line the move would write
+             */
+            summary: string;
+            /**
+             * Steps
+             * @description What to do in the real drawer
+             */
+            steps: string[];
+        };
+        /** Improvement */
+        Improvement: {
+            /**
+             * Etag
+             * @description The drawer the moves are for; send it as If-Match to apply one
+             */
+            etag: string;
+            /**
+             * Total
+             * @description The drawer's total; lower is better
+             */
+            total: number;
+            parts: components["schemas"]["ScoreParts"];
+            /**
+             * Moves
+             * @description Biggest gain first
+             */
+            moves: components["schemas"]["ImproveMove"][];
+        };
         /** Issue */
         Issue: {
             /**
@@ -802,6 +877,29 @@ export interface components {
             /** Drawer */
             drawer?: string | null;
         };
+        /** ScoreParts */
+        ScoreParts: {
+            /**
+             * Front
+             * @description Usage weight x distance from the front
+             */
+            front: number;
+            /**
+             * Hidden
+             * @description 8 x usage weight of each bin with something on top
+             */
+            hidden: number;
+            /**
+             * Apart
+             * @description 0.6 x distance to the nearest bin in the same category
+             */
+            apart: number;
+            /**
+             * Height
+             * @description 0.1 per level up
+             */
+            height: number;
+        };
         /**
          * Size
          * @description In grid units, as measured. It doesn't change when a bin is turned.
@@ -964,6 +1062,8 @@ export type DrawerStatus = components['schemas']['DrawerStatus'];
 export type DrawerView = components['schemas']['DrawerView'];
 export type Grid = components['schemas']['Grid'];
 export type Health = components['schemas']['Health'];
+export type ImproveMove = components['schemas']['ImproveMove'];
+export type Improvement = components['schemas']['Improvement'];
 export type Issue = components['schemas']['Issue'];
 export type LevelPass = components['schemas']['LevelPass'];
 export type LevelView = components['schemas']['LevelView'];
@@ -971,6 +1071,7 @@ export type MoveBin = components['schemas']['MoveBin'];
 export type PlacedBinFacts = components['schemas']['PlacedBinFacts'];
 export type Placement = components['schemas']['Placement'];
 export type PlacementIn = components['schemas']['PlacementIn'];
+export type ScoreParts = components['schemas']['ScoreParts'];
 export type Size = components['schemas']['Size'];
 export type Spot = components['schemas']['Spot'];
 export type SpotPlacement = components['schemas']['SpotPlacement'];
@@ -1734,6 +1835,53 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Locked */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    improve_layout_api_improve_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Improvement"];
                 };
             };
             /** @description Unprocessable Entity */

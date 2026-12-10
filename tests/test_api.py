@@ -521,6 +521,31 @@ def test_validate_a_document_without_saving_it(drawer):
     assert drawer.read_bytes() == FIXTURE.read_bytes()
 
 
+def test_improve_lists_moves_and_applying_one_lowers_the_total(drawer):
+    c = client(drawer)
+    r = c.get("/api/improve")
+    assert r.status_code == 200
+    body = r.json()
+    assert body["etag"] == etag_of(c).strip('"')
+    assert body["total"] == pytest.approx(511.75)
+    assert set(body["parts"]) == {"front", "hidden", "apart", "height"}
+    first = body["moves"][0]
+    assert first["code"] == "U3" and first["gain"] == pytest.approx(41.6)
+    assert first["why"][0] == "4 rows nearer the front"
+    assert first["spot"]["reason"].startswith("cols 9\u201310, rows 1\u20132, level 2")
+    assert first["steps"] == ["Take U3 out", "Put U3 on top of M1"]
+    r = c.post(
+        "/api/bins/U3/move",
+        json={"placement": first["spot"]["placement"]},
+        headers={"If-Match": body["etag"]},
+    )
+    assert r.status_code == 200 and r.json()["summary"] == first["summary"]
+    after = c.get("/api/improve").json()
+    assert after["total"] == pytest.approx(first["total"])
+    assert after["total"] < body["total"]
+    assert "U3" not in [m["code"] for m in after["moves"]]
+
+
 # ---- read-only and missing ------------------------------------------------------------------
 
 
@@ -536,12 +561,14 @@ def test_a_drawer_that_breaks_the_rules_is_read_only(drawer):
     assert any(i["code"] == "B1" for i in r.json()["issues"])
     assert c.post("/api/suggest", json={"move": "X3"}).status_code == 423
     assert c.post("/api/renumber?dry_run=1").status_code == 423
+    assert c.get("/api/improve").status_code == 423
 
 
 def test_changes_to_a_missing_file_are_503(tmp_path):
     c = client(tmp_path / "nope.json")
     r = c.post("/api/renumber", headers={"If-Match": "*"})
     assert r.status_code == 503
+    assert c.get("/api/improve").status_code == 503
     assert r.json()["error"] == "unavailable" and r.json()["status"]["state"] == "missing"
 
 

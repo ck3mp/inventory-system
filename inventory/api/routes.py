@@ -18,7 +18,7 @@ from fastapi.responses import JSONResponse
 from fastapi.sse import EventSourceResponse, ServerSentEvent
 
 from .. import __version__
-from ..layout import derive, model, ops, suggest, validate
+from ..layout import derive, improve, model, ops, suggest, validate
 from . import schemas
 from .errors import ApiError, status_of
 from .schemas import issue
@@ -284,6 +284,27 @@ def suggest_spots(body: schemas.SuggestRequest, store: Store) -> Any:
     spots = suggest.suggest(data, size, usage, category, move=body.move, top=top)
     dr = model.Drawer(data)
     return {"spots": [{**s.to_dict(), "reason": s.describe(dr)} for s in spots]}
+
+
+@router.get("/improve", response_model=schemas.Improvement, responses=_errors(423, 503))
+def improve_layout(store: Store) -> Any:
+    """Moves that would make the layout better, biggest gain first, and the drawer's total
+    (lower is better) by the scoring that ranks suggestions. A move's gain is how much the
+    total falls. Apply one with `POST /api/bins/{code}/move`, then ask again: several bins
+    can want the same spot. Bins with others on top aren't listed until those move."""
+    snap = store.current()
+    if snap.document is None or snap.etag is None:
+        raise Unavailable(snap)
+    if snap.errors:
+        raise ReadOnly(snap.errors)
+    total, moves = improve.improve(snap.document)
+    dr = model.Drawer(snap.document)
+    return {
+        "etag": snap.etag,
+        "total": round(total.total, 2),
+        "parts": {k: round(v, 2) for k, v in total.parts.items()},
+        "moves": [m.to_dict(dr) for m in moves],
+    }
 
 
 @router.post("/validate", response_model=schemas.Validation, dependencies=JSON_BODY)

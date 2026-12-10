@@ -98,7 +98,10 @@ def test_tools_use_the_apps_drawer_file(drawer, capsys):
     assert cli.main(["validate"]) == 0
     assert "36 bins" in capsys.readouterr().out
     assert cli.main(["suggest", "--size", "2x2x1", "--usage", "2", "--category", "U"]) == 0
-    assert capsys.readouterr().out.startswith("1. cols 9-10, rows 1-2, level 2")
+    assert capsys.readouterr().out.startswith("1. cols 9\u201310, rows 1\u20132, level 2")
+    assert cli.main(["improve"]) == 0
+    out = capsys.readouterr().out
+    assert out.startswith("Drawer total 511.8 (lower is better)\n1. U3 to cols 9\u201310")
 
 
 def test_there_is_no_edit_command(capsys):
