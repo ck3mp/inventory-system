@@ -202,36 +202,23 @@ def test_save_keeps_the_stable_format(tmp_path: Path):
     assert p.read_text(encoding="utf-8") == FIXTURE.read_text(encoding="utf-8")
 
 
-def test_drawer_file_env_sets_the_default_path(tmp_path: Path, monkeypatch):
-    p = tmp_path / "elsewhere.json"
-    model.save(copy.deepcopy(SAMPLE), p)
-    monkeypatch.setenv("DRAWER_FILE", str(p))
-    assert model.default_path() == p
-    assert model.load() == SAMPLE
-
-
-def test_without_drawer_file_the_checkout_data_folder_is_used(monkeypatch):
-    monkeypatch.delenv("DRAWER_FILE", raising=False)
-    assert model.default_path() == model.REPO_ROOT / "data" / "drawer.json"
-
-
-def test_atomic_save_keeps_the_files_permissions(tmp_path: Path):
+def test_save_keeps_the_files_permissions(tmp_path: Path):
     p = tmp_path / "drawer.json"
     model.save(copy.deepcopy(SAMPLE), p)
     os.chmod(p, 0o664)
-    model.save(copy.deepcopy(SAMPLE), p, atomic=True)
+    model.save(copy.deepcopy(SAMPLE), p)
     assert stat.S_IMODE(p.stat().st_mode) == 0o664
     assert p.read_text(encoding="utf-8") == FIXTURE.read_text(encoding="utf-8")
     assert [x.name for x in tmp_path.iterdir()] == ["drawer.json"]  # no temp file left
 
 
-def test_atomic_save_of_a_new_file_can_be_read_by_others(tmp_path: Path):
+def test_a_new_file_can_be_read_by_others(tmp_path: Path):
     p = tmp_path / "drawer.json"
-    model.save(copy.deepcopy(SAMPLE), p, atomic=True)
+    model.save(copy.deepcopy(SAMPLE), p)
     assert stat.S_IMODE(p.stat().st_mode) == 0o644
 
 
-def test_a_failed_atomic_save_keeps_the_old_file_and_leaves_no_temp_file(tmp_path, monkeypatch):
+def test_a_failed_save_keeps_the_old_file_and_leaves_no_temp_file(tmp_path, monkeypatch):
     p = tmp_path / "drawer.json"
     model.save(copy.deepcopy(SAMPLE), p)
     before = p.read_text(encoding="utf-8")
@@ -243,6 +230,6 @@ def test_a_failed_atomic_save_keeps_the_old_file_and_leaves_no_temp_file(tmp_pat
 
     monkeypatch.setattr(os, "replace", disk_full)
     with pytest.raises(OSError, match="disk full"):
-        model.save(changed, p, atomic=True)
+        model.save(changed, p)
     assert p.read_text(encoding="utf-8") == before
     assert [x.name for x in tmp_path.iterdir()] == ["drawer.json"]

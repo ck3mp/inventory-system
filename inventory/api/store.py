@@ -3,10 +3,12 @@
 The app has one DrawerStore. It
 
 - reads the file at start, and again whenever its size, time or inode changes. That
-  is checked on every request and at no other time: nothing polls the file, so an idle
-  app leaves the NAS alone. An outside edit shows on the next request;
-- waits up to `settle_s` for a file it catches half-written, because the command line
-  writes in place;
+  is checked on every request that reads or changes the drawer, and at no other time:
+  nothing polls the file, and /api/health uses what's in memory, so an idle app leaves
+  the NAS alone. A file replaced by hand (an outside edit, such as a restored backup)
+  shows on the next request;
+- waits up to `settle_s` for a file it catches half-written, because a file copied in
+  by hand is written in place;
 - makes every change through inventory.layout.ops, and refuses it if the caller's
   ETag is stale or the file on disk already breaks the rules (read-only mode);
 - backs up the previous version before each change it saves, and whenever it notices
@@ -214,7 +216,7 @@ class DrawerStore:
                     f"{e.strerror or e}"
                 ) from e
             try:
-                model.save(result.data, self.path, atomic=True)
+                model.save(result.data, self.path)
             except OSError as e:
                 raise SaveFailed(f"Couldn't save {self.path}: {e.strerror or e}") from e
             self._snap = self._read()

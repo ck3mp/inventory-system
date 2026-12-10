@@ -1,4 +1,3 @@
-import json
 import logging
 import shutil
 import threading
@@ -102,13 +101,12 @@ def test_tools_use_the_apps_drawer_file(drawer, capsys):
     assert capsys.readouterr().out.startswith("1. cols 9-10, rows 1-2, level 2")
 
 
-def test_edit_saves_to_the_apps_drawer_file(drawer):
-    before = drawer.read_text()
-    assert cli.main(["edit", "--dry-run", "set", "B1", "usage=2"]) == 0
-    assert drawer.read_text() == before
-    assert cli.main(["edit", "set", "B1", "usage=2"]) == 0
-    b1 = next(b for b in json.loads(drawer.read_text())["bins"] if b["code"] == "B1")
-    assert b1["usage"] == 2
+def test_there_is_no_edit_command(capsys):
+    """Changes go through the app, so the drawer is backed up, logged and announced."""
+    with pytest.raises(SystemExit) as stopped:
+        cli.main(["edit", "set", "B1", "usage=2"])
+    assert stopped.value.code == 2
+    assert "invalid choice: 'edit'" in capsys.readouterr().err
 
 
 def test_env_file_is_read_before_the_command(drawer, tmp_path, monkeypatch, capsys):

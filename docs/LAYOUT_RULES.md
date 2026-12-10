@@ -39,7 +39,8 @@ bin's position in its stack.
 ## What makes a layout valid
 
 1. **A well-formed file, unique codes and known categories.** The validator first checks
-   the file's shape against `schema/drawer.schema.json`: required fields, types, no
+   the file's shape against the document models (`document.py`, from which
+   `schema/drawer.schema.json` is generated): required fields, types, no
    unknown fields, positive whole-number sizes. A hand-edited file with the wrong shape
    gets a list of problems, never a crash, and the other rules are checked once the shape
    is right.

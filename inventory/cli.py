@@ -4,10 +4,10 @@
     inventory --healthcheck      exit 0 if the running app answers /api/health
     inventory validate [FILE]    check the drawer (exit 1 on errors)
     inventory suggest ...        suggest homes for a bin (see `inventory suggest --help`)
-    inventory edit ...           change the drawer, only if it stays valid
 
-The layout tools use the app's drawer file (DRAWER_FILE, else DATA_DIR/drawer.json)
-unless given one. Put `--env-file PATH` first to read settings from a file.
+The layout tools only read the drawer. They use the app's drawer file (DRAWER_FILE, else
+DATA_DIR/drawer.json) unless given one. Changes go through the app. Put `--env-file PATH`
+first to read settings from a file.
 """
 
 from __future__ import annotations
@@ -21,7 +21,7 @@ from collections.abc import Callable, MutableMapping
 
 from . import __version__
 from .config import Config, ConfigError
-from .layout import edit, suggest, validate
+from .layout import suggest, validate
 from .logfile import DailyFileHandler
 
 LOG_FORMAT = "%(asctime)s %(levelname)-7s %(name)-9s %(message)s"
@@ -35,7 +35,6 @@ SHUTDOWN_GRACE_S = 3
 TOOLS: dict[str, Callable[[list[str]], int]] = {
     "validate": validate.main,
     "suggest": suggest.main,
-    "edit": edit.main,
 }
 
 _logging_configured = False
@@ -221,7 +220,6 @@ def main(argv: list[str] | None = None) -> int:
     for name, what in (
         ("validate", "check the drawer against the rules"),
         ("suggest", "suggest homes for a new or moved bin"),
-        ("edit", "change the drawer, only if it stays valid"),
     ):
         sub.add_parser(name, help=what, add_help=False)
     args = ap.parse_args(rest)

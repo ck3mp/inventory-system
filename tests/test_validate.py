@@ -1,5 +1,6 @@
-"""The validator's shape check: it agrees with schema/drawer.schema.json, and a badly
-hand-edited file gets errors, never a crash."""
+"""The validator's shape check: the document models and the JSON Schema generated from
+them (schema/drawer.schema.json) agree, and a badly hand-edited file gets errors, never a
+crash."""
 
 import copy
 import json
@@ -8,7 +9,7 @@ from pathlib import Path
 import jsonschema
 import pytest
 
-from inventory.layout import validate
+from inventory.layout import document, validate
 from tests.drawers import SAMPLE, tiny
 
 SCHEMA = json.loads(
@@ -117,7 +118,7 @@ def test_a_file_that_is_not_an_object_is_an_error():
 WEIRD = [None, "", "x", 0, -1, 1.5, True, [], {}, [1], {"a": 1}]
 
 
-@pytest.mark.parametrize("field", list(validate.BIN_FIELDS))
+@pytest.mark.parametrize("field", list(document.Bin.model_fields))
 def test_no_value_in_any_bin_field_makes_the_check_crash(field):
     for value in WEIRD:
         data = copy.deepcopy(SAMPLE)

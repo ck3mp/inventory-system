@@ -2,8 +2,9 @@
 
 They make up the OpenAPI description at /api/openapi.json, which the frontend's types are
 generated from (frontend/openapi.json, frontend/src/api-types.ts). The document models
-mirror schema/drawer.schema.json. GET /api/drawer sends the file as it is, without
-checking it against them, so the models can't hide what's wrong with a broken file.
+come from inventory.layout.document, the one description of drawer.json. GET /api/drawer
+sends the file as it is, without checking it against them, so the models can't hide
+what's wrong with a broken file.
 
 Request fields are strict: a number must be a JSON number, not text, and unknown fields
 are refused. inventory.layout.ops checks the values themselves.
@@ -15,6 +16,17 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt, StrictStr
 
+from ..layout.document import (  # noqa: F401 (re-exported for the API)
+    Bin,
+    Category,
+    Document,
+    DrawerInfo,
+    Grid,
+    Placement,
+    Size,
+    UsageTier,
+)
+
 Positive = Annotated[StrictInt, Field(ge=1)]
 # An optional field that may be left out but not sent as null (PATCH).
 Omittable = Field(default=None, description="Leave out to keep the current value.")
@@ -24,75 +36,6 @@ DrawerState = Literal["ok", "invalid", "missing", "unreadable"]
 
 class Model(BaseModel):
     model_config = ConfigDict(extra="forbid", populate_by_name=True)
-
-
-# ---- the drawer document ----------------------------------------------------------------
-
-
-class Grid(Model):
-    cols: int
-    rows: int
-    levels: int
-
-
-class DrawerInfo(Model):
-    id: str
-    name: str
-    grid: Grid
-    notes: str = ""
-
-
-class Category(Model):
-    id: str = Field(description="The letter codes start with, e.g. W")
-    name: str
-    fill: str = Field(description="Background colour, e.g. #ffd9b3")
-    ink: str | None = Field(default=None, description="Text and outline colour")
-
-
-class UsageTier(Model):
-    tier: int
-    name: str
-    weight: float
-
-
-class Size(Model):
-    """In grid units, as measured. It doesn't change when a bin is turned."""
-
-    width: Positive
-    depth: Positive
-    height: Positive
-
-
-class Placement(Model):
-    drawer: str | None = None
-    col: int = Field(description="Left-most column the bin covers")
-    row: int = Field(description="Front-most row the bin covers")
-    level: int = Field(description="Level of the bin's base; 1 is the drawer floor")
-    rotated: bool = Field(description="Turned 90 degrees, so its width runs front to back")
-
-
-class Bin(Model):
-    code: str
-    name: str
-    short_name: str = ""
-    contents: str = ""
-    category: str
-    usage: int | None = Field(default=None, description="Usage tier; null only for empty spares")
-    size: Size
-    compartments: int | None = None
-    keywords: list[str] = []
-    placement: Placement | None = Field(description="null when the bin has no home yet")
-    notes: str = ""
-    previous_codes: list[str] = []
-
-
-class Document(Model):
-    schema_version: int
-    updated: str
-    drawers: list[DrawerInfo]
-    categories: list[Category]
-    usage_tiers: list[UsageTier]
-    bins: list[Bin]
 
 
 # ---- derived data (inventory.layout.derive) ---------------------------------------------

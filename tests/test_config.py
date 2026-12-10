@@ -3,8 +3,8 @@ from pathlib import Path
 
 import pytest
 
+from inventory import config
 from inventory.config import Config, ConfigError, parse_allowed_hosts
-from inventory.layout import model
 
 VARS = (
     "DATA_DIR",
@@ -31,7 +31,7 @@ def env(monkeypatch):
 
 def test_defaults_suit_development(env):
     cfg = Config.from_env()
-    assert cfg.drawer_file == model.DEFAULT_PATH
+    assert cfg.drawer_file == config.DEFAULT_DRAWER_FILE
     assert cfg.data_dir is None
     assert cfg.host == "127.0.0.1" and cfg.port == 8000
     assert cfg.allowed_hosts == ("*",)
