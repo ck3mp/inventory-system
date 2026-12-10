@@ -54,6 +54,13 @@ All notable changes to this project are recorded here. The format follows
 
 ### Fixed
 
+- Everything that can be tapped is at least 44 px each way on a touch screen, as the spec
+  requires. On the iPhone the map's view switch, the Bins "Show" buttons, the usage and
+  "How to choose" controls, Find's clear button and the handle of a bin's details were
+  28 to 40 px. On an iPad, which has the desktop layout, the sidebar, the search box, the
+  view switch, the Bins filters and the table's headings were 32 to 40 px, and text
+  fields were under the 16 px at which Safari stops zooming in on them. With a mouse the
+  desktop layout looks as it did.
 - A page no longer announces its own changes back to itself, such as "Updated W1: notes"
   after each field edited, or fetches the drawer twice for each one. The live update for
   a save arrives before the save's answer, when the page couldn't yet tell it was its

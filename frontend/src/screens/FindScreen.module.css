@@ -45,8 +45,8 @@
 
 .clear {
   flex: none;
-  width: 36px;
-  height: 36px;
+  width: var(--touch);
+  height: var(--touch);
   display: grid;
   place-items: center;
   border: 0;

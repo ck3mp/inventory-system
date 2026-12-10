@@ -20,6 +20,13 @@
   box-shadow: 0 0 0 3px var(--accent-soft), 0 0 0 1px var(--accent);
 }
 
+/* An iPad has this layout under a finger. */
+@media (pointer: coarse) {
+  .field {
+    height: var(--touch);
+  }
+}
+
 .input {
   flex: 1;
   min-width: 0;

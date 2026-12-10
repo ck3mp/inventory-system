@@ -42,9 +42,9 @@ export interface DrawerModel {
 /** The most a short name can be. About 15 characters fit on the map; this leaves room to choose. */
 export const SHORT_NAME_MAX = 24
 
-/** A category the file uses but doesn't list still gets a neutral colour. */
+/** A category the file uses but doesn't list still gets a neutral colour, from the tokens. */
 function unlisted(id: string): Category {
-  return { id, name: id, fill: '#e5e5ea', ink: '#636368' }
+  return { id, name: id, fill: 'var(--cat-unlisted-fill)', ink: 'var(--cat-unlisted-ink)' }
 }
 
 /** null when the file is too broken for the server to work anything out. */

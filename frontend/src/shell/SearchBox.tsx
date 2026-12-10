@@ -51,7 +51,7 @@ export default function SearchBox() {
     setQuery('')
     setOpen(false)
     input.current?.blur()
-    // Stay on the level being looked at; from anywhere else, go to the top view.
+    // Stay on the level being looked at; from anywhere else, go to the map from above.
     const onMap = pathname === '/map' || pathname.startsWith('/levels')
     navigate({ pathname: onMap ? pathname : '/map', search: `?bin=${code}` })
   }

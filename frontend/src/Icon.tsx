@@ -91,8 +91,8 @@ export default function Icon({ name, size = 20 }: { name: IconName; size?: numbe
 export function Logo({ size = 34 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true" focusable="false">
-      <rect width="32" height="32" rx="9" fill="#2563eb" />
-      <g fill="#ffffff">
+      <rect width="32" height="32" rx="9" style={{ fill: 'var(--accent-fill)' }} />
+      <g style={{ fill: 'var(--on-accent)' }}>
         <rect x="7" y="7" width="8.5" height="8.5" rx="2" />
         <rect x="17.5" y="7" width="7.5" height="5.5" rx="2" />
         <rect x="17.5" y="14.5" width="7.5" height="10.5" rx="2" />

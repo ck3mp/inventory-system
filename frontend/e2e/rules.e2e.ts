@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import type { Spot } from '../src/api-types.ts'
-import { rawDrawer, reset, sample, validate } from './drawer.ts'
+import { rawDrawer, readDrawer, reset, sample, validate } from './drawer.ts'
 
 // The definition of done: no sequence of UI actions can save an invalid layout. Placing by
 // hand only ever offers spots where the bin fits. A page that sends something else anyway
@@ -8,14 +8,17 @@ import { rawDrawer, reset, sample, validate } from './drawer.ts'
 
 test.beforeEach(() => reset())
 
-const COLS = 12
-const ROWS = 8
+/** The drawer's grid, from the file: its size is never assumed. */
+function grid() {
+  return readDrawer().drawers[0].grid
+}
 
 /** Taps or clicks the middle of a square of the map while placing. */
 async function point(page: Page, col: number, row: number) {
+  const { cols, rows } = grid()
   const area = page.getByRole('application', { name: /^Place / })
   const box = (await area.boundingBox())!
-  await area.click({ position: { x: ((col - 0.5) / COLS) * box.width, y: ((ROWS - row + 0.5) / ROWS) * box.height } })
+  await area.click({ position: { x: ((col - 0.5) / cols) * box.width, y: ((rows - row + 0.5) / rows) * box.height } })
 }
 
 /** The footprint chosen by hand, from what the panel says: [col, row, width, depth, level]. */
@@ -39,7 +42,7 @@ test('placing by hand only offers spots where the bin fits', async ({ page, requ
     [2, 8],
     [4, 4],
     [5, 5],
-    [12, 8],
+    [grid().cols, grid().rows],
     [1, 5],
     [10, 2],
   ]) {

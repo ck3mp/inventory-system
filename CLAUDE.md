@@ -86,11 +86,18 @@ app writes to that file, so give `serve` a copy (see README, "Running from sourc
 - The backend imports `inventory.layout` and never copies the rules. If the frontend needs
   rule logic, it calls the API.
 - iPhone Safari is a first-class target: follow "Design and devices" in the spec.
-- Colours, sizes and timings come from `frontend/src/styles/tokens.css`, never hard-coded
-  in a component. Components style themselves with CSS Modules. Anything coloured by its
-  category uses `categoryProps` and `--cat-bg`, `--cat-fg` and `--cat-edge`. Write CSS
-  without vendor prefixes: the build adds the ones Safari needs, and if both are written
-  it drops the standard property, which Chrome needs.
+- Colours and animation timings come from `frontend/src/styles/tokens.css`, never
+  hard-coded in a component, in CSS or in TypeScript. Spacing, corner radii, type sizes
+  and the touch size use a token when one has the value and the meaning. A size that
+  belongs to one component and has no token, such as a swatch's or a map label's, is
+  written where it's used. Components style themselves with CSS Modules. Anything
+  coloured by its category uses `categoryProps` and `--cat-bg`, `--cat-fg` and
+  `--cat-edge`. Write CSS without vendor prefixes: the build adds the ones Safari needs,
+  and if both are written it drops the standard property, which Chrome needs.
+- On a touch screen everything that can be tapped is at least `--touch` each way, and
+  text fields are 16 px or more. The iPhone's layout does that by default; a control that
+  is smaller in the desktop layout grows under `@media (pointer: coarse)`, because an
+  iPad uses that layout. `npm run e2e` checks every screen on both.
 - For any rule or placement change, add tests with small hand-built drawers
   (`tests/drawers.py::tiny`). Use the sample fixture for whole-drawer behaviour.
 - The sample fixture is written by `model.save`, and
