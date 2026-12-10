@@ -1,10 +1,11 @@
 /* Form fields: a label over the control, then a hint or what's wrong. Text is at least
-   16 px on the iPhone, or Safari zooms in when a field is tapped. */
+   16 px on the iPhone and under a finger on an iPad, or Safari zooms in when a field is
+   tapped. */
 
 .field {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--space-1);
   min-width: 0;
 }
 
@@ -40,7 +41,7 @@
 .control {
   width: 100%;
   min-height: var(--touch);
-  padding: 9px 12px;
+  padding: 9px var(--space-3);
   border: 0;
   border-radius: var(--radius);
   background: var(--panel);
@@ -53,6 +54,12 @@
 
 :global([data-layout='phone']) .control {
   font-size: var(--text-field);
+}
+
+@media (pointer: coarse) {
+  .control {
+    font-size: var(--text-field);
+  }
 }
 
 .control:focus-visible {
@@ -83,7 +90,7 @@ textarea.control {
 }
 
 .selectBox .control {
-  padding-right: 32px;
+  padding-right: var(--space-8);
   appearance: none;
 }
 
@@ -126,7 +133,7 @@ textarea.control {
   flex-wrap: wrap;
   gap: 2px;
   padding: 2px;
-  border-radius: 12px;
+  border-radius: var(--radius);
   background: var(--chip);
 }
 
@@ -142,6 +149,13 @@ textarea.control {
   font-size: var(--text-sm);
   font-weight: 500;
   white-space: nowrap;
+}
+
+/* Under a finger, on the iPhone or an iPad: touch-sized. */
+@media (pointer: coarse) {
+  .segment {
+    min-height: var(--touch);
+  }
 }
 
 .segment[aria-checked='true'] {

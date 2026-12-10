@@ -3,8 +3,8 @@
 
 .map {
   --tile-radius: 10px;
-  --gap: 4px;
-  --pad: 8px;
+  --gap: var(--space-1);
+  --pad: var(--space-2);
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   row-gap: 6px;
@@ -172,7 +172,7 @@
   flex-wrap: wrap; /* in a narrow tile the level goes under the code rather than being cut */
   align-items: baseline;
   justify-content: space-between;
-  gap: 0 4px;
+  gap: 0 var(--space-1);
 }
 
 .code {
@@ -275,7 +275,7 @@
 /* A pill in the middle, so it doesn't sit on the label of the bin on top. */
 .ghostText {
   max-width: calc(100% - 8px);
-  padding: 3px 8px;
+  padding: 3px var(--space-2);
   border-radius: var(--radius-pill);
   background: var(--accent-fill);
   color: var(--on-accent);
@@ -402,7 +402,7 @@
     transform: translate(-50%, -50%);
     min-width: 18px;
     height: 18px;
-    padding: 0 4px;
+    padding: 0 var(--space-1);
     font-size: 0.625rem;
   }
 }

@@ -323,7 +323,9 @@ the spec: adding a bin from the suggestions, placing by hand, the server refusin
 overlapping, floating and tipping placements and moves of buried bins (from a page
 tampered with to send them), applying an Improve move, restoring a backup, and Find, the
 map and a bin's details on the phone. They also cover editing a bin, renumbering, and
-live updates between two pages. Install the browsers once with
+live updates between two pages. One more test walks every screen as an iPhone and as an
+iPad and checks that whatever can be tapped is at least 44 px each way. Install the
+browsers once with
 `npx playwright install chromium webkit`.
 
 After changing the API, update the frontend's copy of its description and the types made

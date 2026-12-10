@@ -65,7 +65,7 @@
   border-radius: var(--radius-sm);
   background: linear-gradient(90deg, var(--chip) 0%, var(--chip-shine) 50%, var(--chip) 100%);
   background-size: 200% 100%;
-  animation: shimmer 1.4s ease-in-out infinite;
+  animation: shimmer var(--shimmer) ease-in-out infinite;
 }
 
 @keyframes shimmer {

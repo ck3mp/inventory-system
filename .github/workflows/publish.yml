@@ -92,7 +92,8 @@ jobs:
         run: npm run build
 
   # The definition of done, end to end: the backend serving the built app, on a copy of
-  # the sample drawer, in Chromium and in WebKit as an iPhone (frontend/playwright.config.ts).
+  # the sample drawer, in Chromium and in WebKit as an iPhone, with one test as an iPad
+  # too (frontend/playwright.config.ts).
   e2e:
     runs-on: ubuntu-latest
     defaults:

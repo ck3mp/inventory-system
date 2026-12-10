@@ -199,9 +199,9 @@ with `--env-file` support as in smartthings-pushover. Blank means the default.
 
 Looking modern and slick, and working properly on an iPhone, are requirements, not
 polish. A clickable mock-up of the map, the bin detail and phone search is approved
-before the screens are built. It was approved on 2026-12-10, with: top view showing only
-the visible part of a partly covered bin, the iPhone opening on Find, and Improve as a
-ranked list with each bin's new spot drawn on the map.
+before the screens are built. It was approved on 2026-12-10, with: the view from above
+showing only the visible part of a partly covered bin, the iPhone opening on Find, and
+Improve as a ranked list with each bin's new spot drawn on the map.
 
 The design tokens (colours, type, spacing, corners, shadows and timings, in both themes)
 are in `frontend/src/styles/tokens.css`; components use them through CSS Modules.
@@ -236,7 +236,12 @@ are in `frontend/src/styles/tokens.css`; components use them through CSS Modules
 - `viewport-fit=cover`, with padding for the notch and home indicator (safe-area insets).
 - Full-height screens use `100dvh`, not `100vh`.
 - Text fields are at least 16 px, or Safari zooms in when you tap them.
-- Touch targets are at least 44 pt, and nothing depends on hovering.
+- Touch targets are at least 44 pt, and nothing depends on hovering. That holds on an
+  iPad too, which gets the desktop layout under a finger: controls that are smaller for
+  a mouse grow to 44 pt for a coarse pointer, and text fields are 16 px there as well.
+  Two things are exempt: bins and spots on the map, which are the size the drawer's grid
+  makes them (the map zooms, and Find and the bin list reach any bin), and links in a
+  line of text.
 - Dragging uses pointer events; HTML drag-and-drop is unreliable on touch screens.
 - `touch-action` is set on the map so panning and zooming behave.
 - A web app manifest, an Apple touch icon and standalone display, so the app opens full
@@ -376,7 +381,7 @@ All endpoints are JSON. Writes need `Content-Type: application/json` and
 | Method | Path | Does |
 |---|---|---|
 | GET | `/api/health` | Version, and the drawer as last read; doesn't check the file |
-| GET | `/api/drawer` | The whole document plus derived data: top view (with visible parts), above/below/sits-on per bin, reach steps, level views, free cells, volume used, the spares category, current issues. Returns an ETag; answers `304` to a matching `If-None-Match` |
+| GET | `/api/drawer` | The whole document plus derived data: each bin's visible parts from above, above/below/sits-on per bin, reach steps, level views, free cells, volume used, the spares category, current issues. Returns an ETag; answers `304` to a matching `If-None-Match` |
 | GET | `/api/events` | Server-sent events: `changed` when the drawer changes, plus regular heartbeats |
 | GET | `/api/improve` | The drawer's total score and the moves that would lower it, biggest gain first (F9). Worked out once per version of the drawer |
 | POST | `/api/bins` | Add a bin (`placement` or `slide_under` optional). Its code is always the next one in its category. `?dry_run=1` checks without saving |
@@ -443,7 +448,9 @@ read-only tools use the same functions. A future Claude client uses these endpoi
   sample drawer as the API serves it (`frontend/src/test/sample-view.json`, written with
   the OpenAPI description; pytest checks it's current).
 - **End to end:** Playwright on desktop Chromium and on WebKit with an iPhone profile,
-  covering the definition of done (`npm run e2e` in `frontend/`). The tests start the
+  covering the definition of done (`npm run e2e` in `frontend/`). An iPad profile runs
+  one test, which the iPhone runs too: it walks every screen and checks the sizes of
+  what can be tapped and of text fields. The tests start the
   real backend on a copy of the sample drawer and put the sample back before each test.
   Placing by hand is aimed at a full stack, the edge of a bin a new one could tip into,
   and open floor; the server's own refusals are tested by rewriting the page's requests

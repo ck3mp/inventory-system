@@ -61,7 +61,7 @@
   gap: var(--space-4);
 }
 
-/* ---- the switch between the top view and the levels ---- */
+/* ---- the switch between the view from above and the levels ---- */
 
 .switch {
   display: flex;
@@ -78,8 +78,8 @@
   display: grid;
   place-items: center;
   min-height: 32px;
-  padding: 0 12px;
-  border-radius: 8px;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-sm);
   color: var(--text);
   font-size: var(--text-sm);
   font-weight: 500;
@@ -97,8 +97,15 @@
 /* The iPhone's segmented control: touch-sized. */
 .switch[data-compact='true'] .view {
   flex: 1;
-  min-height: 36px;
+  min-height: var(--touch);
   padding: 0 6px;
+}
+
+/* An iPad has the desktop layout under a finger. */
+@media (pointer: coarse) {
+  .view {
+    min-height: var(--touch);
+  }
 }
 
 /* ---- key and bins with no home ---- */
@@ -150,7 +157,7 @@
 }
 
 .levelKey {
-  padding: 0 4px;
+  padding: 0 var(--space-1);
   border-radius: 4px;
   background: var(--chip);
   color: var(--text);

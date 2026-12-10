@@ -3,8 +3,8 @@ import { BACKUPS, DATA_DIR, DRAWER, FIXTURE, FRONTEND, PORT, REPO } from './e2e/
 
 // End-to-end tests for the definition of done (docs/SPEC.md): the real backend serving the
 // built app (`npm run e2e` builds it first) on a copy of the made-up sample drawer, in
-// desktop Chromium and in WebKit as an iPhone. There is one server and one drawer file,
-// so the tests run one at a time.
+// desktop Chromium and in WebKit as an iPhone, with one test as an iPad as well. There is
+// one server and one drawer file, so the tests run one at a time.
 
 export default defineConfig({
   testDir: 'e2e',
@@ -22,6 +22,8 @@ export default defineConfig({
   projects: [
     { name: 'desktop', use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } } },
     { name: 'iphone', use: { ...devices['iPhone 15'] } },
+    // The desktop layout under a finger: only the test of sizes on a touch screen.
+    { name: 'ipad', use: { ...devices['iPad Pro 11'] }, testMatch: 'touch.e2e.ts' },
   ],
   webServer: {
     command: `rm -rf "${DATA_DIR}" && mkdir -p "${DATA_DIR}" && cp "${FIXTURE}" "${DRAWER}" && exec uv run --project "${REPO}" inventory serve`,

@@ -1,7 +1,9 @@
 /*
- * Design tokens: every colour, size and timing the screens use. Components use these
- * through CSS Modules and never hard-code their own. Colours follow the system's light
- * or dark setting through light-dark(); the approved mock-up is the reference.
+ * Design tokens: every colour and animation timing the screens use, and the scales for
+ * type, space and corners. Components use these through CSS Modules. A component may
+ * write a size of its own that no token has, such as a swatch's or a map label's.
+ * Colours follow the system's light or dark setting through light-dark(); the approved
+ * mock-up is the reference.
  */
 
 :root {
@@ -41,6 +43,9 @@
   --depth-shade-max: 30%;
   --depth-ink: light-dark(#000000, #ffffff);
   --depth-ink-max: 60%;
+  /* A category the file uses but doesn't list (model.ts): neutral. */
+  --cat-unlisted-fill: #e5e5ea;
+  --cat-unlisted-ink: #636368;
 
   /* Shadows */
   --shadow-edge: light-dark(rgb(0 0 0 / 0.05), rgb(0 0 0 / 0.5));
@@ -55,7 +60,7 @@
   --text-sm: 0.8125rem; /* 13 */
   --text-md: 0.875rem; /* 14 */
   --text-base: 0.9375rem; /* 15 */
-  --text-field: 1.0625rem; /* 17: text fields stay at 16 px or more, or Safari zooms in */
+  --text-field: 1.0625rem; /* 17, for text fields only: 16 px or more, or Safari zooms in */
   --text-lg: 1.25rem; /* 20 */
   --text-xl: 1.75rem; /* 28 */
   --text-title: 2.125rem; /* 34: the phone's large titles */
@@ -87,6 +92,7 @@
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   --quick: 160ms;
   --gentle: 300ms;
+  --shimmer: 1.4s; /* one sweep across a loading placeholder */
 }
 
 /*
