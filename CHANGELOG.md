@@ -6,6 +6,32 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- A bin being moved is no longer offered the spot it's already in, in the app, the API or
+  `inventory suggest`. Turning it where it stands and swapping it with the bin under it
+  are still offered.
+- Moving a bin to where it already is says "no change" and saves nothing; it used to take
+  a backup and log a move.
+- An empty spare (category Z) that has a usage needs one of the drawer's tiers, like any
+  other bin. Before, any number passed the check.
+- `inventory suggest` for a new bin needs `--category` as well as `--size`, and checks
+  the size, usage and category exactly as the app does.
+- A new bin's default short name is the first 15 characters of its name, not 16, to
+  match the form's hint.
+- The rules library refuses to change a drawer that already breaks the rules, as the app
+  always has. The "Drawer file has errors" banner now says what to do, restore a backup
+  and reload the page, and no longer suggests correcting the file by hand.
+
+### Fixed
+
+- `inventory validate`, `suggest` and `improve` say what's wrong, instead of ending in a
+  traceback, when the drawer file is missing, isn't JSON or has the wrong shape. So does
+  `suggest` for a bin that doesn't exist, a size like `2x2`, or a usage or category the
+  drawer doesn't have.
+- The tools' `--help` names the command as typed (`inventory suggest`, not a file path),
+  and `inventory validate` takes `--file` like the other two.
+
 ## [1.0.0] - 2026-12-10
 
 ### Added

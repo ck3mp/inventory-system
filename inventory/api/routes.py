@@ -18,7 +18,7 @@ from fastapi.responses import JSONResponse
 from fastapi.sse import EventSourceResponse, ServerSentEvent
 
 from .. import __version__
-from ..layout import derive, improve, model, ops, suggest, validate
+from ..layout import improve, model, ops, suggest, validate
 from . import schemas
 from .errors import ApiError, status_of
 from .schemas import issue
@@ -27,7 +27,6 @@ from .store import DrawerStore, ReadOnly, Unavailable
 # Every 422 is an ApiError, never FastAPI's own validation error shape (see errors.py).
 router = APIRouter(prefix="/api", responses={422: {"model": schemas.ApiError}})
 
-ALL_SPOTS = 1_000_000  # `all: true`: more than any drawer has
 RETRY_MS = 2000  # how soon a browser reconnects to /api/events after losing it
 
 
@@ -257,31 +256,14 @@ def suggest_spots(body: schemas.SuggestRequest, store: Store) -> Any:
     if snap.errors:
         raise ReadOnly(snap.errors)
     data = snap.document
-    if body.move is not None:
-        b = next((x for x in data["bins"] if x["code"] == body.move), None)
-        if b is None:
-            raise ops.NotFound(body.move)
-        s = b["size"]
-        size, usage, category = (s["width"], s["depth"], s["height"]), b.get("usage"), b["category"]
-        dr = model.Drawer(data)
-        if body.move in dr.placed and (rounds := derive.lift_order(dr, body.move)):
-            text = derive.reach_text(rounds)
-            raise ops.Blocked(f"{body.move} has bins on top of it: {_lower(text)} first.", rounds)
-    else:
-        if body.size is None or body.category is None:
-            raise ops.EditError("Give a size and a category, or move with a bin's code.")
-        cats = [c["id"] for c in data["categories"]]
-        if body.category not in cats:
-            raise ops.EditError(
-                f"Unknown category {body.category!r}; use one of {', '.join(cats)}."
-            )
-        tiers = sorted(t["tier"] for t in data["usage_tiers"])
-        if body.usage is not None and body.usage not in tiers:
-            raise ops.EditError(f"usage must be one of {', '.join(map(str, tiers))}.")
-        size = (body.size.width, body.size.depth, body.size.height)
-        usage, category = body.usage, body.category
-    top = ALL_SPOTS if body.all else body.top
-    spots = suggest.suggest(data, size, usage, category, move=body.move, top=top)
+    spots = suggest.suggest(
+        data,
+        body.size.model_dump() if body.size else None,
+        body.usage,
+        body.category,
+        move=body.move,
+        top=None if body.all else body.top,
+    )
     dr = model.Drawer(data)
     return {"spots": [{**s.to_dict(), "reason": s.describe(dr)} for s in spots]}
 
@@ -355,7 +337,3 @@ def _etag(value: str) -> str:
 def _matches(if_none_match: str, etag: str) -> bool:
     tags = [_etag(t) for t in if_none_match.split(",")]
     return "*" in tags or etag in tags
-
-
-def _lower(text: str) -> str:
-    return text[:1].lower() + text[1:]

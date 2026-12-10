@@ -126,10 +126,6 @@ class Drawer:
             used |= p.cells()
         return [(i, j) for i in range(self.cols) for j in range(self.rows) if (i, j) not in used]
 
-    def tier_weight(self, code: str) -> float:
-        u = self.bins[code].get("usage")
-        return self.tiers[u]["weight"] if u in self.tiers else 0.0
-
     def volume_used(self) -> int:
         return sum(p.w * p.d * p.h for p in self.placed.values())
 
@@ -163,15 +159,29 @@ def parse_size(text: str) -> tuple[int, int, int]:
     Raises ValueError for anything else.
     """
     parts = text.lower().replace("\u00d7", "x").split("x")
-    if len(parts) != 3:
-        raise ValueError(f"size must be width x depth x height, e.g. 2x2x1, not {text!r}")
-    w, d, h = (int(v) for v in parts)
+    try:
+        w, d, h = (int(v) for v in parts)
+    except ValueError:  # not three parts, or not whole numbers
+        raise ValueError(f"size must be width x depth x height, e.g. 2x2x1, not {text!r}") from None
     return w, d, h
 
 
+class LoadError(Exception):
+    """The drawer file can't be read or isn't JSON; the message says which."""
+
+
 def load(path: str | os.PathLike[str]) -> dict:
-    with open(path, encoding="utf-8") as f:
-        data: dict = json.load(f)
+    """The file as it is, not yet checked: validate.check does that. LoadError says why
+    when it can't be read at all."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            data: dict = json.load(f)
+    except FileNotFoundError:
+        raise LoadError(f"No drawer file at {path}") from None
+    except OSError as e:
+        raise LoadError(f"Cannot read {path}: {e.strerror or e}") from e
+    except ValueError as e:  # not UTF-8, or not JSON
+        raise LoadError(f"{path} is not valid JSON: {e}") from e
     return data
 
 
@@ -232,12 +242,3 @@ def _fsync_dir(folder: Path) -> None:
         pass
     finally:
         os.close(fd)
-
-
-def span(a: int, b: int) -> str:
-    return f"{a}" if a == b else f"{a}-{b}"
-
-
-def where(p: Placed) -> tuple[str, str]:
-    """Human column and row ranges, e.g. ('12-14', '1-3')."""
-    return span(p.x + 1, p.x + p.w), span(p.y + 1, p.y + p.d)

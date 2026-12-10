@@ -1,3 +1,4 @@
+import json
 import logging
 import shutil
 import threading
@@ -102,6 +103,122 @@ def test_tools_use_the_apps_drawer_file(drawer, capsys):
     assert cli.main(["improve"]) == 0
     out = capsys.readouterr().out
     assert out.startswith("Drawer total 511.8 (lower is better)\n1. U3 to cols 9\u201310")
+
+
+def test_tools_take_another_file(drawer, tmp_path, capsys):
+    other = tmp_path / "other.json"
+    other.write_text("{}")
+    for args in (["validate", str(other)], ["validate", "--file", str(other)]):
+        assert cli.main(args) == 1
+        assert "schema_version" in capsys.readouterr().out
+    assert cli.main(["suggest", "--file", str(other), "--move", "X3"]) == 2
+    assert cli.main(["improve", "--file", str(other)]) == 2
+    with pytest.raises(SystemExit) as stopped:
+        cli.main(["validate", str(drawer), "--file", str(other)])
+    assert stopped.value.code == 2
+    assert "give the drawer file once" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("tool", ["validate", "suggest", "improve"])
+def test_help_shows_the_command_as_typed(tool, capsys):
+    with pytest.raises(SystemExit) as stopped:
+        cli.main([tool, "--help"])
+    assert stopped.value.code == 0
+    out = capsys.readouterr().out
+    assert out.startswith(f"usage: inventory {tool} [-h]")
+    assert "[--file FILE]" in out
+
+
+@pytest.mark.parametrize(
+    ("content", "says"),
+    [
+        (None, "No drawer file at "),
+        (b"{not json", " is not valid JSON: "),
+        (b"\xff\xfe", " is not valid JSON: "),  # not UTF-8 either
+        (b"", " is not valid JSON: "),
+        (b"{}", "schema_version"),
+        (b"[1, 2]", "the file must hold a JSON object"),
+        (b"null", "the file must hold a JSON object"),
+    ],
+)
+def test_a_file_that_cant_be_used_gets_a_message_from_every_tool(drawer, capsys, content, says):
+    if content is None:
+        drawer.unlink()
+    else:
+        drawer.write_bytes(content)
+    for args, code in (
+        (["validate"], 1),
+        (["suggest", "--move", "X3"], 2),
+        (["suggest", "--size", "2x2x1", "--category", "U"], 2),
+        (["improve"], 2),
+    ):
+        assert cli.main(args) == code, args
+        assert says in capsys.readouterr().out, args
+
+
+def test_a_folder_in_place_of_the_file_gets_a_message(drawer, capsys):
+    drawer.unlink()
+    drawer.mkdir()
+    assert cli.main(["validate"]) == 1
+    assert capsys.readouterr().out.startswith(f"Cannot read {drawer}: ")
+
+
+def test_validate_reports_a_badly_shaped_file_without_running_the_rules(drawer, capsys):
+    data = json.loads(drawer.read_text(encoding="utf-8"))
+    data["bins"][0]["size"] = "2x2x1"
+    del data["bins"][1]["placement"]
+    drawer.write_text(json.dumps(data), encoding="utf-8")
+    assert cli.main(["validate"]) == 1
+    lines = capsys.readouterr().out.splitlines()
+    assert len(lines) == 3 and all(line.startswith("ERROR ") for line in lines[:2])
+    assert lines[2] == "2 errors: the drawer rules are checked once the file's shape is right"
+
+
+def test_validate_fails_on_a_broken_rule(drawer, capsys):
+    data = json.loads(drawer.read_text(encoding="utf-8"))
+    next(b for b in data["bins"] if b["code"] == "X3")["placement"]["level"] = 3  # in mid-air
+    drawer.write_text(json.dumps(data), encoding="utf-8")
+    assert cli.main(["validate"]) == 1
+    out = capsys.readouterr().out
+    assert "ERROR   X3    not supported at col " in out
+    assert out.splitlines()[-1].endswith("1 errors, 1 warnings")
+
+
+@pytest.mark.parametrize(
+    ("args", "says"),
+    [
+        (["--move", "NOPE"], "There is no bin NOPE."),
+        (["--move", "M1"], "M1 has bins on top of it: lift U1 first."),
+        (["--size", "2x2", "--category", "U"], "size must be width x depth x height"),
+        (
+            ["--size", "2x2x0", "--category", "U"],
+            "size must be width, depth and height as positive",
+        ),
+        (["--size", "2x2x1", "--category", "Q"], "Unknown category 'Q'; use one of W, B, "),
+        (
+            ["--size", "2x2x1", "--category", "U", "--usage", "9"],
+            "usage must be one of 1, 2, 3, 4.",
+        ),
+    ],
+)
+def test_suggest_says_why_it_cant_help(drawer, capsys, args, says):
+    assert cli.main(["suggest", *args]) == 2
+    assert says in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("args", [[], ["--size", "2x2x1"], ["--category", "U", "--usage", "2"]])
+def test_suggest_needs_a_size_and_a_category_or_a_bin(drawer, capsys, args):
+    with pytest.raises(SystemExit) as stopped:
+        cli.main(["suggest", *args])
+    assert stopped.value.code == 2
+    assert "give --size and --category, or --move CODE" in capsys.readouterr().err
+
+
+def test_suggest_does_not_offer_a_bin_the_spot_it_is_in(drawer, capsys):
+    assert cli.main(["suggest", "--move", "X3", "--top", "500"]) == 0
+    out = capsys.readouterr().out
+    assert "cols 9\u201310, rows 7\u20138, level 2:" not in out  # where X3 is, on X2
+    assert "cols 9\u201310, rows 7\u20138, level 1: slide it under X2 " in out  # a swap
 
 
 def test_there_is_no_edit_command(capsys):

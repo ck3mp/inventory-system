@@ -5,10 +5,13 @@ Usage:
     inventory suggest --move X4
     inventory suggest --size 4x2x1 --usage 4 --category X --top 3 --json
 
-It reads --file, else the app's drawer file (see inventory.config).
+It reads --file, else the app's drawer file (see inventory.config). It exits 2, saying
+why, when it can't suggest anything: the file can't be read or breaks the rules, there is
+no such bin, or the bin has others on top of it.
 
-Every suggestion obeys the stacking rules in docs/LAYOUT_RULES.md. Two kinds of spot are
-considered:
+Every suggestion obeys the stacking rules in docs/LAYOUT_RULES.md. A bin being moved is
+scored as if it had already gone, and isn't offered the spot it's in. Two kinds of spot
+are considered:
   * place:       on the drawer floor or on top of an existing stack
   * slide_under: lift a top bin with the same footprint, put the new bin in its place and
                  put the lifted bin back on top. Good for rarely used bins, because the
@@ -27,8 +30,9 @@ from __future__ import annotations
 import argparse
 import json
 from dataclasses import dataclass, field
+from typing import cast
 
-from . import derive, model, validate
+from . import derive, model, ops, validate
 
 EMPTY_WEIGHT = 0.2
 
@@ -49,8 +53,8 @@ class Spot:
     parts: dict = field(default_factory=dict)
 
     def describe(self, dr: model.Drawer) -> str:
-        cols = _span("col", self.col, self.col + self.w - 1)
-        rows = _span("row", self.row, self.row + self.d - 1)
+        cols = derive.span("col", self.col, self.col + self.w - 1)
+        rows = derive.span("row", self.row, self.row + self.d - 1)
         where = f"{cols}, {rows}, level {self.level}" + (" (turned 90°)" if self.rotated else "")
 
         def name(c: str) -> str:
@@ -87,14 +91,6 @@ class Spot:
         }
 
 
-parse_size = model.parse_size
-
-
-def _span(label: str, a: int, b: int) -> str:
-    """('col', 4, 4) -> 'col 4'; ('col', 3, 4) -> 'cols 3-4' (with an en dash)."""
-    return f"{label} {a}" if a == b else f"{label}s {a}\u2013{b}"
-
-
 def usage_weight(dr: model.Drawer, usage: int | None) -> float:
     """A usage tier's weight in the scores; an empty spare (no usage) weighs EMPTY_WEIGHT."""
     if usage is None or usage not in dr.tiers:
@@ -105,25 +101,40 @@ def usage_weight(dr: model.Drawer, usage: int | None) -> float:
 
 def suggest(
     data: dict,
-    size: tuple[int, int, int],
-    usage: int | None,
-    category: str | None,
+    size: object = None,
+    usage: int | None = None,
+    category: str | None = None,
     move: str | None = None,
-    top: int = 5,
+    top: int | None = 5,
     drawer_id: str | None = None,
 ) -> list[Spot]:
-    """The `top` best spots, best first. The drawer must pass the rules, and a bin to move
-    must have nothing on top of it; otherwise ValueError says why."""
+    """The `top` best spots, best first, or every one when `top` is None: for the bin
+    `move`, by its own size, usage and category, or else for a new bin with those given
+    (`size` as ops takes it: a triple, a dict or text like "2x2x1").
+
+    The drawer must pass the rules; otherwise ValueError says why. What's asked for is
+    checked as a change would be, with ops's errors, which are ValueErrors too: NotFound
+    for a bin that doesn't exist, Blocked for one with bins on top of it, and EditError
+    for anything else, such as a category the drawer doesn't have.
+    """
     bad = [i for i in validate.check(data) if i.level == "error"]
     if bad:
         raise ValueError("Fix the drawer data first:\n" + "\n".join(str(i) for i in bad))
     dr = model.Drawer(data, drawer_id)
-    if move and move in dr.placed:
-        rounds = derive.lift_order(dr, move)
-        if rounds:
-            text = derive.reach_text(rounds)
-            raise ValueError(f"{move} has bins on top of it: {text[0].lower()}{text[1:]} first.")
-    return ranked(dr, size, usage, category, move)[:top]
+    if move is not None:
+        b = dr.bins.get(move)
+        if b is None:
+            raise ops.NotFound(move)
+        if move in dr.placed and (rounds := derive.lift_order(dr, move)):
+            raise ops.Blocked(f"{move} has bins on top of it: {derive.lift_first(rounds)}.", rounds)
+        s, usage, category = b["size"], b.get("usage"), b["category"]
+    else:
+        if size is None or category is None:
+            raise ops.EditError("Give a size and a category, or move with a bin's code.")
+        s = cast(dict, ops.clean(data, "size", size))
+        category = cast(str, ops.clean(data, "category", category))
+        usage = cast("int | None", ops.clean(data, "usage", usage))
+    return ranked(dr, (s["width"], s["depth"], s["height"]), usage, category, move)[:top]
 
 
 def ranked(
@@ -133,16 +144,20 @@ def ranked(
     category: str | None,
     move: str | None = None,
 ) -> list[Spot]:
-    """Every valid spot, best first, without checking the drawer: suggest() does that."""
+    """Every valid spot, best first, without checking the drawer or what's asked for:
+    suggest() does that. The bin `move` is scored as if it had already gone, and isn't
+    offered the spot it's in."""
     skip = {move} if move else set()
     occ = dr.occupancy(skip=skip)
     w_new = usage_weight(dr, usage)
     # what you'd see from above with the moving bin gone: bins it covered count again
     top_view = dr.top_view(skip=skip)
-    visible = set(top_view.values())
     same_cat = [
         p for c, p in dr.placed.items() if c not in skip and dr.bins[c]["category"] == category
     ]
+    # where the moving bin is now: its footprint and level, whichever way round it's stored
+    now = dr.placed.get(move) if move else None
+    here = (now.x, now.y, now.z, now.w, now.d) if now else None
 
     def wt(c: str) -> float:
         return usage_weight(dr, dr.bins[c].get("usage"))
@@ -171,35 +186,19 @@ def ranked(
                         if (i, j, k) in occ:
                             z = max(z, k + 1)
                             break
-                if z + H > dr.levels:
+                if z + H > dr.levels or (x, y, z, w, d) == here:
                     continue
                 if z > 0:
-                    under = set()
-                    ok = True
-                    for i, j in cells:
-                        u = occ.get((i, j, z - 1))
-                        if u is None:
-                            ok = False
-                            break
-                        under.add(u)
-                    if not ok:
+                    rest = validate.support(occ, dr.placed, cells, z)
+                    if not rest.ok:
                         continue
-                    fp = set(cells)
-                    for u in under:
-                        lb = dr.placed[u]
-                        ov = fp & lb.cells()
-                        if not (len({i for i, _ in ov}) == lb.w or len({j for _, j in ov}) == lb.d):
-                            ok = False
-                            break
-                    if not ok:
-                        continue
-                    sits = sorted(under)
+                    sits = sorted(rest.under)
                 else:
                     sits = []
                 covers = sorted({top_view[c] for c in cells if c in top_view})
                 parts = {
                     "front": w_new * (y + d / 2),
-                    "buried": 8 * sum(wt(c) for c in covers if c in visible),
+                    "buried": 8 * sum(wt(c) for c in covers),
                     "hidden": 0.0,
                     "apart": 0.6 * apart(x, y, w, d),
                     "height": 0.1 * z,
@@ -256,11 +255,13 @@ def ranked(
     return spots
 
 
-def main(argv: list[str]) -> int:
+def main(argv: list[str], drawer: str) -> int:
+    """`argv` is the command as typed (argv[0] names it in the help); `drawer` is the
+    file to read when --file isn't given."""
     ap = argparse.ArgumentParser(
-        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+        prog=argv[0], description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
-    ap.add_argument("--file", required=True, help="drawer.json to read")
+    ap.add_argument("--file", default=drawer, help="drawer.json to read (default: the app's)")
     ap.add_argument("--size", help="width x depth x height in grid units, e.g. 2x2x1")
     ap.add_argument("--usage", type=int, help="1 most used, 2 regular, 3 occasional, 4 rarely")
     ap.add_argument("--category", help="category letter, e.g. U")
@@ -268,17 +269,16 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--top", type=int, default=5)
     ap.add_argument("--json", action="store_true")
     a = ap.parse_args(argv[1:])
-    data = model.load(a.file)
-    if a.move:
-        b = {x["code"]: x for x in data["bins"]}[a.move]
-        s = b["size"]
-        size, usage, cat = (s["width"], s["depth"], s["height"]), b.get("usage"), b["category"]
-    else:
-        if not a.size:
-            ap.error("give --size, or --move CODE")
-        size, usage, cat = parse_size(a.size), a.usage, a.category
+    if not a.move and not (a.size and a.category):
+        ap.error("give --size and --category, or --move CODE")
     try:
-        spots = suggest(data, size, usage, cat, move=a.move, top=a.top)
+        data = model.load(a.file)
+    except model.LoadError as e:
+        print(e)
+        return 2
+    try:
+        size = None if a.move else model.parse_size(a.size)
+        spots = suggest(data, size, a.usage, a.category, move=a.move, top=a.top)
     except ValueError as e:
         print(e)
         return 2

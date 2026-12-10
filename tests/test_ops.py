@@ -81,6 +81,14 @@ def test_add_a_bin_on_the_floor():
     assert change.steps == ["Put A4 on the drawer floor at cols 3\u20134, rows 3\u20134, level 1"]
 
 
+def test_the_short_name_defaults_to_the_start_of_the_name():
+    # its first 15 characters: the length the spec and the Add form suggest for one
+    change = ops.add_bin(
+        stack(), name="Assorted M3 machine screws", category="A", size="1x1x1", usage=2
+    )
+    assert bin_(change.data, "A4")["short_name"] == "Assorted M3 mac"
+
+
 def test_add_a_bin_on_top_of_another():
     spot = {"col": 3, "row": 1, "level": 2}
     change = ops.add_bin(
@@ -202,6 +210,28 @@ def test_move_a_bin_that_has_no_home_yet():
     assert change.steps == ["Put B1 on the drawer floor at cols 3\u20134, rows 3\u20134, level 1"]
 
 
+def test_moving_a_bin_to_where_it_is_changes_nothing():
+    data = stack()
+    for same in (
+        {"col": 1, "row": 1, "level": 2},
+        {"col": 1, "row": 1, "level": 2, "rotated": False, "drawer": "main"},
+    ):
+        change = ops.move_bin(data, "A2", placement=same)
+        assert (change.summary, change.steps) == ("no change to A2", [])
+        assert change.data == {**data, "updated": "2026-12-10"}
+    # the file may leave the drawer out of a placement; that's the same place too
+    del bin_(data, "A2")["placement"]["drawer"]
+    change = ops.move_bin(data, "A2", placement={"col": 1, "row": 1, "level": 2})
+    assert change.summary == "no change to A2"
+    assert "drawer" not in bin_(change.data, "A2")["placement"]
+
+
+def test_turning_a_bin_where_it_stands_is_a_move():
+    data = tiny([("A1", 2, 1, 1, 1, 1, 1)])
+    change = ops.move_bin(data, "A1", placement={"col": 1, "row": 1, "level": 1, "rotated": True})
+    assert change.summary == "moved A1 to col 1, rows 1\u20132, level 1, turned"
+
+
 def test_move_a_turned_bin():
     data = tiny([("A1", 2, 1, 1, 1, 1, 1)])
     change = ops.move_bin(data, "A1", placement={"col": 4, "row": 1, "level": 1, "rotated": True})
@@ -304,16 +334,24 @@ def test_renumbering_twice_changes_nothing_the_second_time():
 # ---- a file that already breaks the rules ---------------------------------------------------
 
 
-def test_a_broken_file_can_be_put_right():
-    data = tiny([("A1", 2, 2, 1, 1, 1, 1), ("A2", 2, 2, 1, 2, 2, 1)])  # overlapping
-    change = ops.move_bin(data, "A2", placement={"col": 3, "row": 3, "level": 1})
-    assert [i for i in validate.check(change.data) if i.level == "error"] == []
-
-
-def test_a_change_that_leaves_old_errors_says_so():
+def test_a_drawer_that_breaks_the_rules_cant_be_changed():
+    """Not even by the move that would put it right: the app is read-only for such a
+    file (see DrawerStore.apply), and the rules library says the same."""
     data = tiny([("A1", 2, 2, 1, 1, 1, 1), ("A2", 2, 2, 1, 2, 2, 1), ("A3", 1, 1, 1, 4, 4, 1)])
-    with pytest.raises(ops.Invalid, match="already breaks the rules"):
-        ops.update_bin(data, "A3", {"notes": "x"})
+    apart = {"col": 3, "row": 3, "level": 1}
+    for change in (
+        lambda: ops.move_bin(data, "A2", placement=apart),
+        lambda: ops.update_bin(data, "A3", {"notes": "x"}),
+        lambda: ops.add_bin(data, name="x", category="A", size="1x1x1", usage=2),
+        lambda: ops.unplace_bin(data, "A2"),
+        lambda: ops.delete_bin(data, "A2"),
+        lambda: ops.renumber(data),
+    ):
+        with pytest.raises(ops.Invalid, match="already breaks the rules") as refused:
+            change()
+        assert [str(i) for i in refused.value.issues] == [
+            "ERROR   A2    overlaps A1 at col 2, row 2, level 1"
+        ]
 
 
 def test_a_badly_shaped_file_is_refused_before_anything_else():

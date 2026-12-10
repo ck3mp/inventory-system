@@ -32,18 +32,19 @@ bin's position in its stack.
   lowest row it covers.
 - `placement: null` means the bin exists but has no home yet. The validator gives a
   warning for this, not an error.
-- `usage` is a tier: 1 most used, 2 regular, 3 occasional, 4 rarely. Empty spare bins use
-  `null`.
+- `usage` is a tier: 1 most used, 2 regular, 3 occasional, 4 rarely. Only empty spare
+  bins (category `Z`) may use `null`.
 - Codes are a category letter plus a number, e.g. `W3`. See "Codes" below.
 
 ## What makes a layout valid
 
-1. **A well-formed file, unique codes and known categories.** The validator first checks
-   the file's shape against the document models (`document.py`, from which
+1. **A well-formed file, unique codes, known categories and usage tiers.** The validator
+   first checks the file's shape against the document models (`document.py`, from which
    `schema/drawer.schema.json` is generated): required fields, types, no
    unknown fields, positive whole-number sizes. A hand-edited file with the wrong shape
    gets a list of problems, never a crash, and the other rules are checked once the shape
-   is right.
+   is right. Then every code must be unique, every category one the file lists, and every
+   usage one of the file's tiers. Only an empty spare (category `Z`) may have no usage.
 2. **Inside the drawer.** `col + footprint width − 1 ≤ cols`,
    `row + footprint depth − 1 ≤ rows`, `level + height − 1 ≤ levels`.
 3. **No overlaps.** No two bins share a cell at any level.
@@ -109,9 +110,10 @@ tools' messages.
 The app's API calls it, and nothing else changes the drawer. Each change:
 
 - works on a copy, and never changes the drawer it was given;
+- starts from a drawer that passes every rule above. One that already breaks them can't
+  be changed, not even to put it right: the app is read-only until a backup is restored;
 - is checked against every rule above, and refused with the problems listed if the result
-  breaks one. If the file already broke the rules, a change is accepted only if it leaves
-  no errors, so a change that puts things right goes through;
+  breaks one;
 - sets `updated` to today's date;
 - comes with a one-line summary and the steps to do it by hand ("Lift A2 out",
   "Put A4 in its place", "Put A2 back on top").
@@ -139,7 +141,9 @@ by a score; lower is better:
 Usage weights are set in `usage_tiers[].weight` (10, 4, 1.5, 0.5). Empty bins weigh 0.2.
 
 When a bin is being moved, spots are scored as if it had already gone: bins it was
-covering count as visible, so covering them again costs points.
+covering count as visible, so covering them again costs points. The spot it's in isn't
+offered, because staying put isn't a move. Turning it where it stands, or swapping it
+with the bin under it, is.
 
 The same scores show where the current layout could be better. `improve.py` gives the
 whole drawer a total, the sum over every placed bin of:

@@ -72,7 +72,7 @@ export default function StatusBanner() {
     <Banner tone="warn" title="Drawer file has errors">
       <p>
         {plural(errors.length, 'error')} found. You can look around, but nothing can be changed until the file is
-        fixed: restore a backup, or correct it by hand.
+        fixed: restore a backup, then reload the page.
       </p>
       {detail && <p className={s.detail}>{detail}</p>}
       {errors.length > 0 && (

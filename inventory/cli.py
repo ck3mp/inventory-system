@@ -33,7 +33,8 @@ HEALTHCHECK_TIMEOUT_S = 4.0  # the image's HEALTHCHECK allows 5 s
 # are cut off when this runs out.
 SHUTDOWN_GRACE_S = 3
 
-TOOLS: dict[str, Callable[[list[str]], int]] = {
+# Each takes the command as typed and the drawer file to use when none is given.
+TOOLS: dict[str, Callable[[list[str], str], int]] = {
     "validate": validate.main,
     "suggest": suggest.main,
     "improve": improve.main,
@@ -127,12 +128,7 @@ def _run_tool(name: str, args: list[str]) -> int:
     except ConfigError as e:
         print(f"config error: {e}", file=sys.stderr)
         return 1
-    if name == "validate":
-        if not args or args[0].startswith("-"):
-            args = [drawer, *args]
-    elif not any(a == "--file" or a.startswith("--file=") for a in args):
-        args = ["--file", drawer, *args]
-    return TOOLS[name]([f"inventory {name}", *args])
+    return TOOLS[name]([f"inventory {name}", *args], drawer)
 
 
 def _serve(cfg: Config, reload: bool) -> int:

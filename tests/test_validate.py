@@ -152,3 +152,20 @@ def test_only_empty_spares_may_have_no_usage():
     assert issue.message == (
         "needs a usage, one of [1, 2, 3, 4]: only empty spares (category Z) have none"
     )
+
+
+@pytest.mark.parametrize("usage", [None, 1, 4])
+def test_an_empty_spare_may_have_no_usage_or_a_known_one(usage):
+    data = tiny([("Z1", 1, 1, 1, 1, 1, 1)], categories="AZ")
+    data["bins"][0]["usage"] = usage
+    assert validate.check(data) == []
+
+
+@pytest.mark.parametrize("code", ["A1", "Z1"])
+def test_a_usage_has_to_be_one_of_the_drawers_tiers(code):
+    # an empty spare too: nothing else would say that its usage means nothing
+    data = tiny([(code, 1, 1, 1, 1, 1, 1)], categories="AZ")
+    data["bins"][0]["usage"] = 99
+    assert [str(i) for i in validate.check(data)] == [
+        f"ERROR   {code}    usage must be one of [1, 2, 3, 4]"
+    ]

@@ -73,15 +73,28 @@ def lift_order(dr: model.Drawer, code: str) -> list[list[str]]:
     return rounds
 
 
-def _and(codes: list[str]) -> str:
+def and_list(codes: list[str]) -> str:
+    """`["A2"]` -> "A2"; `["A2", "A3", "A4"]` -> "A2, A3 and A4"."""
     return codes[0] if len(codes) == 1 else ", ".join(codes[:-1]) + " and " + codes[-1]
+
+
+def span(label: str, a: int, b: int) -> str:
+    """`("col", 4, 4)` -> "col 4"; `("col", 3, 4)` -> "cols 3-4", with an en dash."""
+    return f"{label} {a}" if a == b else f"{label}s {a}\u2013{b}"
 
 
 def reach_text(rounds: list[list[str]]) -> str:
     """`[["M4"], ["M3"]]` -> "Lift M4, then M3"; `[]` -> "On top"."""
     if not rounds:
         return "On top"
-    return "Lift " + ", then ".join(_and(r) for r in rounds)
+    return "Lift " + ", then ".join(and_list(r) for r in rounds)
+
+
+def lift_first(rounds: list[list[str]]) -> str:
+    """`[["M4"], ["M3"]]` -> "lift M4, then M3 first", for a sentence saying why a bin
+    with others on top can't move yet. `rounds` isn't empty."""
+    text = reach_text(rounds)
+    return f"{text[0].lower()}{text[1:]} first"
 
 
 def bin_facts(dr: model.Drawer, code: str, top: dict[tuple[int, int], str]) -> dict:
