@@ -180,8 +180,13 @@ automatically.
   `P` 3D printing, `E` electronics and soldering, `N` networking, `M` mains and chargers,
   `T` tools and fixings, `X` misc, `Z` empty spares.
 - A new code is one more than the highest number the category has ever used, counting
-  `previous_codes`, so an old label never matches a different bin. Gaps aren't
+  `previous_codes`, so a new bin never gets a code that is on an old label. Gaps aren't
   reused.
 - `renumber` (`ops.renumber`, Renumber in the app) numbers each category front to back:
   by row, then column, then level. Bins with no home come last. A bin's old code is added
-  to `previous_codes` so old labels can still be matched up.
+  to `previous_codes`.
+- Renumbering is the one change that can give a code a bin used to have to another bin:
+  if `T4` becomes `T3` while the old `T3` becomes `T2`, a label still reading `T3` now
+  names the wrong bin. So every bin whose code changes needs a new label straight away.
+  A code finds the bin that has it now before any bin that had it earlier; Find lists
+  both.

@@ -6,6 +6,7 @@
 import { execFileSync } from 'node:child_process'
 import { copyFileSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import path from 'node:path'
+import { expect, type Page } from '@playwright/test'
 import type { Document as DrawerDocument } from '../src/api-types.ts'
 
 export const PORT = 8765
@@ -37,6 +38,27 @@ export function sample(): string {
 /** `inventory validate` on the drawer file: throws, with its report, if it finds errors. */
 export function validate(): string {
   return execFileSync('uv', ['run', '--project', REPO, 'inventory', 'validate', DRAWER], { encoding: 'utf8' })
+}
+
+/**
+ * Lets a test wait until a page is getting live updates. Call before the page opens,
+ * then `listening` once it has. The server sends `ready` after it has put the page on
+ * its list, so from then on the page is told of every change.
+ */
+export async function watchLive(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const Real = window.EventSource
+    window.EventSource = class extends Real {
+      constructor(url: string | URL, init?: EventSourceInit) {
+        super(url, init)
+        this.addEventListener('ready', () => document.documentElement.setAttribute('data-live', ''))
+      }
+    }
+  })
+}
+
+export async function listening(page: Page): Promise<void> {
+  await expect(page.locator('html[data-live]')).toBeAttached()
 }
 
 /** The newest backup the app has taken. */

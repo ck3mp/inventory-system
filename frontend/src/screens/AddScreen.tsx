@@ -2,9 +2,10 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { addBin, type AddBin, type Change } from '../api'
 import { useCanEdit, useChange } from '../changes'
+import { NO_USAGE, usageOptions } from '../describe'
 import { useDrawer } from '../drawer'
 import { useIsPhone } from '../media'
-import { useDrawerModel, type DrawerModel } from '../model'
+import { SHORT_NAME_MAX, useDrawerModel, type DrawerModel } from '../model'
 import Placer from '../place/Placer'
 import Saved from '../place/Saved'
 import b from '../ui/buttons.module.css'
@@ -32,13 +33,18 @@ type Errors = Partial<Record<'name' | 'category' | 'size' | 'compartments', stri
 
 const WHOLE = /^\d+$/
 
-function blank(model: DrawerModel): Draft {
+/** The usage a new bin starts with: "Regular", if the drawer has it. */
+function usualUsage(model: DrawerModel): string {
   const regular = model.tiers.find((t) => t.tier === 2) ?? model.tiers[0]
+  return regular ? String(regular.tier) : NO_USAGE
+}
+
+function blank(model: DrawerModel): Draft {
   return {
     name: '',
     short_name: '',
     category: '',
-    usage: regular ? String(regular.tier) : 'none',
+    usage: usualUsage(model),
     size: { width: '', depth: '', height: '' },
     compartments: '',
     contents: '',
@@ -64,7 +70,7 @@ function toBin(draft: Draft): Omit<AddBin, 'placement' | 'slide_under'> {
     name: draft.name.trim(),
     short_name: draft.short_name.trim() || null,
     category: draft.category,
-    usage: draft.usage === 'none' ? null : Number(draft.usage),
+    usage: draft.usage === NO_USAGE ? null : Number(draft.usage),
     size: { width, depth, height },
     compartments: draft.compartments.trim() ? Number(draft.compartments.trim()) : null,
     contents: draft.contents.trim(),
@@ -110,6 +116,12 @@ function Form({
   const [errors, setErrors] = useState<Errors>({})
   const homeless = useChange((bin: Omit<AddBin, 'placement' | 'slide_under'>, etag: string) => addBin(bin, { etag }))
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) => setDraft({ ...draft, [key]: value })
+  const usages = usageOptions(model, draft.category)
+  // "Empty spare" is only for the spares category: leaving it puts the usual usage back.
+  const setCategory = (category: string) => {
+    const kept = usageOptions(model, category).some((o) => o.value === draft.usage)
+    setDraft({ ...draft, category, usage: kept ? draft.usage : usualUsage(model) })
+  }
   const go = (then: () => void) => {
     const found = check(draft)
     setErrors(found)
@@ -138,9 +150,9 @@ function Form({
         hint="Shown on the map: about 15 characters."
         value={draft.short_name}
         onChange={(v) => set('short_name', v)}
-        maxLength={24}
+        maxLength={SHORT_NAME_MAX}
       />
-      <SelectField label="Category" value={draft.category} onChange={(v) => set('category', v)} error={errors.category}>
+      <SelectField label="Category" value={draft.category} onChange={setCategory} error={errors.category}>
         <option value="" disabled>
           Choose…
         </option>
@@ -151,12 +163,7 @@ function Form({
         ))}
       </SelectField>
       <div className={s.wide}>
-        <Segments
-          label="How often it's used"
-          options={[...model.tiers.map((t) => ({ value: String(t.tier), label: t.name })), { value: 'none', label: 'Empty spare' }]}
-          value={draft.usage}
-          onChange={(v) => set('usage', v)}
-        />
+        <Segments label="How often it's used" options={usages} value={draft.usage} onChange={(v) => set('usage', v)} />
       </div>
       <SizeField
         label="Size in grid units"

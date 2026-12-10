@@ -283,7 +283,11 @@ styles and the drawer's JSON go out gzipped.
 - Inline editing, saved straight away. Editable: name, short name, contents, keywords,
   compartments, usage, notes, category and size.
   - A field saves when you leave it (or press Enter); Escape puts it back. Saves go one
-    at a time, each with the latest ETag, and a refused one says which rules it breaks.
+    at a time, each with the latest ETag. A refused one says which rules it breaks, under
+    its field, and goes on saying it until that field changes or is saved.
+  - Usage saves as soon as it's chosen, so there the arrow keys only move between the
+    choices: Space, Enter or a tap chooses one. "Empty spare" is offered only for a bin
+    in the spares category, here and when adding a bin.
   - Size changes are checked like any other layout change.
   - **Changing the category gives the bin a new code**, the next one in the new
     category, never one used before. The old code goes into its previous codes. The app
@@ -314,7 +318,8 @@ styles and the drawer's JSON go out gzipped.
     `/api/suggest` for every valid spot (`all: true`) and snaps to the nearest, so
     feedback is instant without copying the rules into TypeScript. Squares no spot
     covers are hatched. Arrow buttons (and the arrow keys) step to the nearest spot in
-    that direction, R or "Turn it" turns the bin, and Enter puts it there.
+    that direction, R or "Turn it" turns the bin, and Enter puts it there, as the button
+    would. With Command, Control or Option held, the keys are left to the browser.
   - Why that list is complete: the support rule means every empty space in a valid drawer
     is open from above, so each footprint position has exactly one possible level. The
     server still checks the final save.
@@ -330,7 +335,9 @@ styles and the drawer's JSON go out gzipped.
 
 ### F8. Renumber codes
 - An explicit action with a preview of the old → new mapping. Previous codes are kept.
-  Afterwards, list the bins whose code changed, so their labels can be updated.
+  Afterwards, list the bins whose code changed, so their labels can be updated. One
+  bin's old code can become another's new one, so the app says that every bin whose code
+  changes needs a new label.
 - On the Bins screen, next to the way into Improve. The iPhone's tab bar has no Improve
   tab, so on the phone both are reached from there.
 
@@ -346,7 +353,9 @@ styles and the drawer's JSON go out gzipped.
   point (see `MIN_GAIN` in `inventory/layout/improve.py`).
 - Apply a move with one tap: it is an ordinary move, checked and saved like any other.
   The list is worked out again after each move, because several bins can want the same
-  spot.
+  spot. A move goes with the ETag of the drawer its list was worked out for, and can't
+  be applied while the list is being fetched again, so one from an older list is never
+  saved.
 - A total for the whole drawer, so each move's effect shows: each move's gain is exactly
   how much the total falls (see "Where bins should go" in `docs/LAYOUT_RULES.md`).
 - `GET /api/improve` gives the total and the moves; `inventory improve` prints them. On
@@ -375,7 +384,7 @@ All endpoints are JSON. Writes need `Content-Type: application/json` and
 | POST | `/api/bins/{code}/move` | Body `{placement}` or `{slide_under: "E5"}` |
 | POST | `/api/bins/{code}/unplace` | Keep the bin, clear its placement |
 | DELETE | `/api/bins/{code}` | Delete a bin |
-| POST | `/api/suggest` | Body `{size, usage, category}` or `{move: code}`, plus `top` or `all: true`; returns ranked spots from `suggest.suggest`. Each says `where` it is and `how` the bin gets there, as text |
+| POST | `/api/suggest` | Body `{size, usage, category}` or `{move: code}`, plus `top` or `all: true`; returns ranked spots from `suggest.suggest`. Each says `where` it is and `how` the bin goes there (on what, or under what), as text |
 | POST | `/api/validate` | Validate a document sent in the body; returns the issues |
 | POST | `/api/renumber` | `?dry_run=1` returns the mapping; otherwise applies it |
 
@@ -406,6 +415,11 @@ replaced by hand (`{etag, state, source, summary, at}`, where `source` is `app` 
 `outside`), and a `: ping` comment every 15 seconds. When the app stops, open streams end
 at once, and browsers reconnect to the next container.
 
+The server sends `changed` before it answers the request that made the change. A page
+therefore holds the updates that arrive while one of its own changes is being sent, and
+once that's answered drops the one for the version it saved. Its own changes aren't
+announced back to it, and it fetches the drawer once for each.
+
 Answers of 1 KB or more are gzipped for a client that accepts it. Live updates are a
 stream and the fonts are compressed already, so those go as they are.
 
@@ -434,7 +448,11 @@ read-only tools use the same functions. A future Claude client uses these endpoi
   Placing by hand is aimed at a full stack, the edge of a bin a new one could tip into,
   and open floor; the server's own refusals are tested by rewriting the page's requests
   to overlapping, floating and tipping placements, and to moving a bin with others on
-  top. Each test checks the file afterwards with `inventory validate`.
+  top. Each test that changes the drawer checks the file afterwards with
+  `inventory validate`. Beyond the definition of done they cover editing a bin,
+  renumbering, Improve waiting for its list after a move, and live updates: with two
+  pages open, the one that makes a change isn't told of it and the other is, and a page
+  is told when the file is replaced by hand.
 - **Before 1.0:** a check on a real iPhone, in Safari and from the home screen.
 
 ## Plan

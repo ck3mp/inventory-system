@@ -59,7 +59,7 @@ class Spot:
         return f"{cols}, {rows}, level {self.level}" + (" (turned 90°)" if self.rotated else "")
 
     def how(self, dr: model.Drawer) -> str:
-        """What the bin goes on or under there, and what it would cover."""
+        """What the bin goes on or under there: 'on top of M1 Fuses'."""
 
         def name(c: str) -> str:
             return f"{c} {dr.bins[c]['name']}"
@@ -70,20 +70,19 @@ class Spot:
                 f"slide it under {name(lift)} "
                 f"(lift {lift} out, drop this in, put {lift} back on top)"
             )
-        base = (
-            "on the drawer floor"
-            if self.level == 1
-            else "on top of " + ", ".join(name(c) for c in self.sits_on)
-        )
-        return base + (f"; covers {', '.join(self.covers)}" if self.covers else "")
+        if self.level == 1:
+            return "on the drawer floor"
+        return "on top of " + ", ".join(name(c) for c in self.sits_on)
 
     def describe(self, dr: model.Drawer) -> str:
-        """The two as one line: 'cols 9-10, rows 1-2, level 2: on top of M1 Fuses'."""
-        return f"{self.where()}: {self.how(dr)}"
+        """One line for a list: 'cols 9-10, rows 1-2, level 2: on top of M1 Fuses;
+        covers M1'."""
+        covers = f"; covers {', '.join(self.covers)}" if self.covers else ""
+        return f"{self.where()}: {self.how(dr)}{covers}"
 
     def to_dict(self, dr: model.Drawer) -> dict:
-        """As `--json` prints it and the API sends it. `reason` is `where` and `how` as
-        one line; use the two when they're shown apart."""
+        """As `--json` prints it and the API sends it. `reason` is the whole line; `where`
+        and `how` are its parts, for showing apart, and `covers` lists what it covers."""
         return {
             "kind": self.kind,
             "placement": {

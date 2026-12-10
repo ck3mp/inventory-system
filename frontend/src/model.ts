@@ -29,6 +29,8 @@ export interface DrawerModel {
   bins: BinInfo[]
   byCode: Map<string, BinInfo>
   categories: Category[]
+  /** The category for empty spares: the only bins that may have no usage. */
+  sparesCategory: string
   tiers: UsageTier[]
   levelViews: LevelView[]
   /** [col, row] of empty floor squares */
@@ -36,6 +38,9 @@ export interface DrawerModel {
   counts: Counts
   volume: Volume
 }
+
+/** The most a short name can be. About 15 characters fit on the map; this leaves room to choose. */
+export const SHORT_NAME_MAX = 24
 
 /** A category the file uses but doesn't list still gets a neutral colour. */
 function unlisted(id: string): Category {
@@ -70,6 +75,7 @@ export function buildModel(view: DrawerView): DrawerModel | null {
     bins,
     byCode: new Map(bins.map((b) => [b.code, b])),
     categories,
+    sparesCategory: derived.spares_category,
     tiers,
     levelViews: derived.levels,
     free: derived.free_cells,
@@ -79,8 +85,9 @@ export function buildModel(view: DrawerView): DrawerModel | null {
 }
 
 /**
- * The bin with this code, or the one that had it before (a new category or a renumber
- * changes codes, and old codes are never given to another bin), so an old link still works.
+ * The bin with this code now, or else the one that had it before, so an old link still
+ * works after a new category, which never reuses a code. A renumber can give a bin's old
+ * code to another bin; the link then opens that one.
  */
 export function findBin(model: DrawerModel, code: string): BinInfo | undefined {
   return model.byCode.get(code) ?? model.bins.find((info) => info.bin.previous_codes?.includes(code))

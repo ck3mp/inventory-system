@@ -146,11 +146,14 @@ export function SizeField({
   value,
   onChange,
   onBlur,
+  onEscape,
   disabled,
 }: FieldProps & {
   value: SizeText
   onChange: (value: SizeText) => void
   onBlur?: () => void
+  /** Escape puts back what was there; the field keeps Escape from closing the panel. */
+  onEscape?: () => void
   disabled?: boolean
 }) {
   const id = useId()
@@ -176,7 +179,14 @@ export function SizeField({
               disabled={disabled}
               aria-invalid={error ? true : undefined}
               onChange={(e) => onChange({ ...value, [key]: e.target.value })}
-              onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape' && onEscape) {
+                  e.preventDefault()
+                  onEscape()
+                } else if (e.key === 'Enter') {
+                  e.currentTarget.blur()
+                }
+              }}
             />
             {name}
           </label>
@@ -197,18 +207,25 @@ export function SizeField({
   )
 }
 
-/** One of a few choices, as a segmented control (a radio group). */
+/**
+ * One of a few choices, as a segmented control (a radio group). Arrow keys move to the
+ * next option and choose it, as in any radio group. Where each choice is saved at once,
+ * pass `arrowsChoose={false}`: the arrows then only move between the options, and Space,
+ * Enter or a tap chooses, so passing over an option doesn't save it.
+ */
 export function Segments<T extends string>({
   label,
   options,
   value,
   onChange,
+  arrowsChoose = true,
   disabled,
 }: {
   label: string
   options: { value: T; label: string }[]
   value: T
   onChange: (value: T) => void
+  arrowsChoose?: boolean
   disabled?: boolean
 }) {
   const id = useId()
@@ -217,8 +234,10 @@ export function Segments<T extends string>({
     const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]
     if (!step) return
     e.preventDefault()
-    const next = options[(Math.max(at, 0) + step + options.length) % options.length]
-    onChange(next.value)
+    // from the option with the focus: the chosen one, unless the arrows have moved on
+    const from = options.findIndex((o) => o.value === (e.target as HTMLElement).dataset.value)
+    const next = options[(Math.max(from, 0) + step + options.length) % options.length]
+    if (arrowsChoose) onChange(next.value)
     e.currentTarget.querySelector<HTMLElement>(`[data-value="${next.value}"]`)?.focus()
   }
   return (

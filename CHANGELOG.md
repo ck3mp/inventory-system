@@ -11,8 +11,9 @@ All notable changes to this project are recorded here. The format follows
 - The app sends its pages, scripts, styles and the drawer's JSON gzipped. On the sample
   drawer the first load falls from about 515 kB to about 155 kB, and the drawer, fetched
   again after every change, from 24 kB to 4 kB. Live updates and fonts go as they are.
-- Each suggested spot says `where` it is and `how` the bin gets there as separate fields,
-  in the API and in `inventory suggest --json`. `reason` is still the two as one line.
+- Each suggested spot says `where` it is and `how` the bin goes there (on what, or under
+  what) as separate fields, in the API and in `inventory suggest --json`. `reason` is
+  still the whole line.
 - The drawer's derived data names the category for empty spares (`spares_category`).
 
 ### Changed
@@ -35,6 +36,15 @@ All notable changes to this project are recorded here. The format follows
 - The rules library refuses to change a drawer that already breaks the rules, as the app
   always has. The "Drawer file has errors" banner now says what to do, restore a backup
   and reload the page, and no longer suggests correcting the file by hand.
+- In a bin's editor the arrow keys only move between the "How often it's used" choices,
+  and Space, Enter or a tap chooses one. Each arrow press used to save the choice it
+  landed on, with a backup and a log line for every one passed over.
+- "Empty spare" is offered only for a bin in the spares category, in the editor and when
+  adding a bin. The server refuses it for any other.
+- Renumber says that every bin whose code changes needs a new label, because one bin's
+  old code can become another's new one. It used to say old labels still find their
+  bins, as did `docs/LAYOUT_RULES.md`.
+- The editor limits a short name to 24 characters, as the Add form does.
 
 ### Removed
 
@@ -44,6 +54,22 @@ All notable changes to this project are recorded here. The format follows
 
 ### Fixed
 
+- A page no longer announces its own changes back to itself, such as "Updated W1: notes"
+  after each field edited, or fetches the drawer twice for each one. The live update for
+  a save arrives before the save's answer, when the page couldn't yet tell it was its
+  own. Changes from other devices are announced as before.
+- In the editor, why a change was refused stays under its field until that field changes.
+  Saving another field used to clear it and show "Saved" while the refused value was
+  still in its box.
+- Escape in the editor's size boxes puts the size back. It used to close the panel.
+- Improve could save a move from a list worked out before the last change, if "Apply
+  this move" was pressed before the new list arrived. The button now waits for the list,
+  and the server refuses a move from an older one.
+- Placing a bin by hand, Enter no longer saves a spot the server has refused, or saves
+  twice when pressed twice. Keys with Command, Control or Option held are left to the
+  browser: Command-R used to turn the bin and not reload the page.
+- Choosing another bin while editing one ends the edit. Coming back to the first used to
+  open its editor again.
 - A page address with a null byte, or one longer than a file name can be, gets the app
   like any other address. It used to answer 500 and log a traceback.
 - `inventory validate`, `suggest` and `improve` say what's wrong, instead of ending in a

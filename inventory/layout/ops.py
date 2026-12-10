@@ -231,7 +231,8 @@ def delete_bin(data: dict, code: str) -> Change:
 
 def renumber(data: dict) -> Change:
     """Number each category front to back: by row, then column, then level; bins with no
-    home last. Old codes go into previous_codes so printed labels can be matched up."""
+    home last. Old codes go into previous_codes. One bin's old code can become another's
+    new one, so every bin this renames needs a new label."""
     data = _start(data)
     mapping: dict[str, str] = {}
     for cat in (c["id"] for c in data["categories"]):
@@ -266,7 +267,7 @@ def renumber(data: dict) -> Change:
 # ---------------------------------------------------------------------------
 def next_code(data: dict, category: str) -> str:
     """The next code in a category: one more than the highest number in use now or used
-    before (previous_codes), so an old label never matches a different bin."""
+    before (previous_codes), so a new bin never gets a code that is on an old label."""
     used = [0]
     for b in data["bins"]:
         for c in [b["code"], *b.get("previous_codes", [])]:

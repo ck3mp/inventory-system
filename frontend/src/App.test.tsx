@@ -1,6 +1,20 @@
 import { act, fireEvent, screen, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import { current, drawerFetches, FakeEventSource, HEALTH, layout, open, SAMPLE, serve, setUp, view } from './test/helpers'
+import {
+  change,
+  current,
+  drawerFetches,
+  FakeEventSource,
+  fill,
+  HEALTH,
+  layout,
+  open,
+  SAMPLE,
+  serve,
+  serveApi,
+  setUp,
+  view,
+} from './test/helpers'
 
 // The frame around the screens: layouts, the drawer's status and live updates. Each
 // screen has its own tests next to it.
@@ -176,6 +190,51 @@ describe('keeping up to date', () => {
     })
     expect(drawerFetches(fetch)).toBe(1)
     expect(screen.queryByText('Moved W1')).toBeNull()
+  })
+
+  // The server announces a change before it answers the request that made it, so the
+  // live update for a save reaches the page before the page knows what it saved.
+  const live = (etag: string, summary: string) =>
+    FakeEventSource.last!.send('changed', { etag, state: 'ok', source: 'app', summary, at: '' })
+
+  it("doesn't announce a change this page is making, or fetch the drawer twice for it", async () => {
+    vi.stubGlobal('EventSource', FakeEventSource)
+    let drawer = view()
+    const server = serveApi(
+      (call) => {
+        if (call.method !== 'PATCH') return
+        drawer = view({ etag: 'saved' })
+        live('saved', 'changed the notes of W1 Hook-up wire')
+        return [200, change({ etag: 'saved', summary: 'changed the notes of W1 Hook-up wire' })]
+      },
+      () => drawer,
+    )
+    open('/map?bin=W1')
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit W1' }))
+    fill('Notes', 'Top shelf')
+    expect(await screen.findByText('Saved')).toBeTruthy()
+    expect(drawerFetches(server.fetch)).toBe(2) // when the page opened, and once after the save
+    expect(screen.queryByText(/^Changed the notes/)).toBeNull()
+  })
+
+  it('still announces a change from another device that arrives while its own is being saved', async () => {
+    vi.stubGlobal('EventSource', FakeEventSource)
+    let drawer = view()
+    serveApi(
+      (call) => {
+        if (call.method !== 'PATCH') return
+        drawer = view({ etag: 'theirs' })
+        live('saved', 'changed the notes of W1 Hook-up wire')
+        live('theirs', 'moved X3 Magnets to col 1, row 8, level 1')
+        return [200, change({ etag: 'saved', summary: 'changed the notes of W1 Hook-up wire' })]
+      },
+      () => drawer,
+    )
+    open('/map?bin=W1')
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit W1' }))
+    fill('Notes', 'Top shelf')
+    expect(await screen.findByText('Moved X3 Magnets to col 1, row 8, level 1')).toBeTruthy()
+    expect(screen.queryByText(/^Changed the notes/)).toBeNull()
   })
 
   it('refetches after a lost live connection comes back', async () => {

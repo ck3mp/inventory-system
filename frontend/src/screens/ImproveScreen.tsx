@@ -2,7 +2,7 @@ import { Link } from 'react-router'
 import { moveBin, type ImproveMove, type MoveBin } from '../api'
 import BinBadge from '../bins/BinBadge'
 import { useCanEdit, useChange, useImprove } from '../changes'
-import { andList } from '../describe'
+import { andList, withUsage } from '../describe'
 import { useDrawer } from '../drawer'
 import { plural } from '../format'
 import DrawerMap from '../map/DrawerMap'
@@ -26,32 +26,36 @@ function where(move: ImproveMove): MoveBin {
   return { placement: spot.placement }
 }
 
-/** "Cols 9–10, rows 1–2, level 2" and "On top of M1 Fuses & plug tops", from the server's reason. */
-function splitReason(move: ImproveMove): [string, string] {
-  const [place, ...rest] = move.spot.reason.split(': ')
-  const what = rest.join(': ').replace(/; covers .*$/, '')
-  return [place, what.charAt(0).toUpperCase() + what.slice(1)]
-}
-
 function score(n: number) {
   return n.toFixed(1)
 }
 
-function MoveCard({ move, model, onApply, pending, error }: { move: ImproveMove; model: DrawerModel; onApply: () => void; pending: boolean; error: unknown }) {
+function MoveCard({
+  move,
+  model,
+  onApply,
+  pending,
+  updating,
+  error,
+}: {
+  move: ImproveMove
+  model: DrawerModel
+  onApply: () => void
+  pending: boolean
+  /** The list is being worked out again, as it is after any change: this move may not be in the new one. */
+  updating: boolean
+  error: unknown
+}) {
   const canEdit = useCanEdit()
   const info = model.byCode.get(move.code)
-  const [place, what] = splitReason(move)
-  const covers = move.spot.covers.map((code) => {
-    const tier = model.byCode.get(code)?.tier
-    return tier ? `${code} (${tier.name.toLowerCase()})` : code
-  })
+  const covers = withUsage(move.spot.covers, model)
   return (
     <section className={s.chosen} aria-label={`Move ${move.code}`}>
       <h3 className={s.chosenLabel}>
         Move {move.code} {info?.bin.name}
       </h3>
-      <p className={s.to}>To {place}</p>
-      <p>{what}</p>
+      <p className={s.to}>To {move.spot.where}</p>
+      <p>{sentence(move.spot.how)}</p>
       {move.why.length > 0 && <p className={s.why}>Better because it’s {andList(move.why)}.</p>}
       {covers.length > 0 && <p className={s.covers}>Covers {andList(covers)}.</p>}
       <ol className={s.steps} aria-label="In the drawer">
@@ -60,8 +64,8 @@ function MoveCard({ move, model, onApply, pending, error }: { move: ImproveMove;
         ))}
       </ol>
       <ProblemNote error={error} />
-      <button type="button" className={b.primary} onClick={onApply} disabled={pending || !canEdit}>
-        {pending ? 'Moving…' : 'Apply this move'}
+      <button type="button" className={b.primary} onClick={onApply} disabled={pending || updating || !canEdit}>
+        {pending ? 'Moving…' : updating ? 'Updating the list…' : 'Apply this move'}
       </button>
     </section>
   )
@@ -74,7 +78,9 @@ export default function ImproveScreen() {
   const improve = useImprove(Boolean(model))
   const [selected, select] = useSelectedBin()
   const notify = useNotify()
-  const apply = useChange((move: ImproveMove, etag: string) => moveBin(move.code, where(move), { etag }))
+  // A move is sent with the ETag of the drawer the list was worked out for, not the one
+  // on screen, so the server refuses a move from a list the drawer has since moved on from.
+  const apply = useChange(({ move, etag }: { move: ImproveMove; etag: string }) => moveBin(move.code, where(move), { etag }))
 
   const data = improve.data
   const moves = data?.moves ?? []
@@ -83,7 +89,7 @@ export default function ImproveScreen() {
 
   const doApply = async () => {
     if (!move || !data) return
-    const change = await apply.mutateAsync(move).catch(() => null)
+    const change = await apply.mutateAsync({ move, etag: data.etag }).catch(() => null)
     if (!change) return
     notify(`${sentence(change.summary)}. Score ${score(data.total)} → ${score(move.total)}.`, 'done')
     select(null)
@@ -152,7 +158,7 @@ export default function ImproveScreen() {
               {info && <BinBadge info={info} />}
               <span className={s.moveText}>
                 <span className={s.moveName}>{info?.bin.name ?? m.code}</span>
-                <span className={s.moveWhy}>{m.why[0] ? sentence(m.why[0]) : splitReason(m)[0]}</span>
+                <span className={s.moveWhy}>{sentence(m.why[0] ?? m.spot.where)}</span>
               </span>
               <span className={s.gain}>
                 <span className={s.gainText}>−{score(m.gain)}</span>
@@ -166,7 +172,16 @@ export default function ImproveScreen() {
       })}
     </ul>
   )
-  const card = move && <MoveCard move={move} model={model} onApply={() => void doApply()} pending={apply.isPending} error={apply.error} />
+  const card = move && (
+    <MoveCard
+      move={move}
+      model={model}
+      onApply={() => void doApply()}
+      pending={apply.isPending}
+      updating={improve.isFetching}
+      error={apply.error}
+    />
+  )
   const legend = move && (
     <ul className={s.legend} aria-label="Key">
       <li>

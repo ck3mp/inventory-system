@@ -59,12 +59,15 @@ export interface Call {
   headers: Record<string, string>
 }
 
+type Answer = [number, unknown] | undefined
+
 /**
  * A stand-in server for changes: `answer` gives [status, body] for the requests a test
- * cares about; /api/drawer answers with `drawer()` (so a test can change it after a
- * write) and /api/health with HEALTH. Anything else is a 404.
+ * cares about, or a promise of it to keep a request waiting; /api/drawer answers with
+ * `drawer()` (so a test can change it after a write) and /api/health with HEALTH.
+ * Anything else is a 404.
  */
-export function serveApi(answer: (call: Call) => [number, unknown] | undefined, drawer: () => unknown = () => SAMPLE) {
+export function serveApi(answer: (call: Call) => Answer | Promise<Answer>, drawer: () => unknown = () => SAMPLE) {
   const calls: Call[] = []
   const fetch = vi.fn(async (url: string, init: RequestInit = {}) => {
     const call: Call = {
@@ -74,7 +77,7 @@ export function serveApi(answer: (call: Call) => [number, unknown] | undefined, 
       headers: (init.headers ?? {}) as Record<string, string>,
     }
     calls.push(call)
-    const found = answer(call)
+    const found = await answer(call)
     if (found) return new Response(JSON.stringify(found[1]), { status: found[0] })
     if (url === '/api/health') return new Response(JSON.stringify(HEALTH))
     if (url === '/api/drawer') return new Response(JSON.stringify(drawer()))
@@ -100,9 +103,9 @@ export function change(over: Partial<Change> = {}): Change {
   }
 }
 
-/** A spot as /api/suggest gives it. */
-export function spot(over: Partial<Spot> & Pick<Spot, 'placement'>): Spot {
-  return {
+/** A spot as /api/suggest gives it; `reason` is made from `where`, `how` and `covers`, as the server does. */
+export function spot(over: Partial<Omit<Spot, 'reason'>> & Pick<Spot, 'placement'>): Spot {
+  const made: Omit<Spot, 'reason'> = {
     kind: 'place',
     sits_on: [],
     covers: [],
@@ -111,9 +114,10 @@ export function spot(over: Partial<Spot> & Pick<Spot, 'placement'>): Spot {
     score_parts: {},
     where: 'somewhere',
     how: 'on the drawer floor',
-    reason: 'somewhere: on the drawer floor',
     ...over,
   }
+  const covers = made.covers.length ? `; covers ${made.covers.join(', ')}` : ''
+  return { ...made, reason: `${made.where}: ${made.how}${covers}` }
 }
 
 /** The sample drawer with one bin's code changed everywhere, the old one kept as a previous code. */

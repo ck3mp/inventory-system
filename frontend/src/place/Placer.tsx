@@ -1,13 +1,14 @@
 import { useQuery } from '@tanstack/react-query'
-import { useMemo, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { addBin, moveBin, suggest, type AddBin, type Change, type MoveBin, type Size, type Spot, type SuggestRequest } from '../api'
 import { useChange } from '../changes'
-import { andList } from '../describe'
+import { andList, withUsage } from '../describe'
 import { useDrawerView } from '../drawer'
 import Icon from '../Icon'
 import DrawerMap, { type Mark, type Point } from '../map/DrawerMap'
 import { useIsPhone } from '../media'
 import type { BinInfo, DrawerModel } from '../model'
+import { sentence } from '../notify'
 import b from '../ui/buttons.module.css'
 import { Segments } from '../ui/Field'
 import ProblemNote from '../ui/ProblemNote'
@@ -25,6 +26,7 @@ export type Subject =
 
 type Mode = 'suggested' | 'hand'
 const SHOWN = 5
+const NO_SPOTS: Spot[] = []
 
 function where(spot: Spot): MoveBin {
   if (spot.kind === 'slide_under' && spot.lifts) return { slide_under: spot.lifts }
@@ -32,20 +34,8 @@ function where(spot: Spot): MoveBin {
   return { placement: { col, row, level, rotated } }
 }
 
-/** "cols 9–10, rows 1–2, level 2" and "On top of M1 Fuses & plug tops", from the server's reason. */
-function splitReason(spot: Spot): [string, string] {
-  const [place, ...rest] = spot.reason.split(': ')
-  const what = rest.join(': ').replace(/; covers .*$/, '')
-  return [place.charAt(0).toUpperCase() + place.slice(1), what.charAt(0).toUpperCase() + what.slice(1)]
-}
-
 function coversText(spot: Spot, model: DrawerModel): string | null {
-  if (!spot.covers.length) return null
-  const named = spot.covers.map((code) => {
-    const tier = model.byCode.get(code)?.tier
-    return tier ? `${code} (${tier.name.toLowerCase()})` : code
-  })
-  return `Covers ${andList(named)}`
+  return spot.covers.length ? `Covers ${andList(withUsage(spot.covers, model))}` : null
 }
 
 /** The nearest other spot in a direction, for the arrow keys and buttons. */
@@ -105,17 +95,8 @@ export default function Placer({
     staleTime: Infinity,
     retry: false,
   })
-  // A bin being moved isn't offered the spot it's in.
-  const here = subject.kind === 'move' && subject.info.facts.placed ? subject.info.facts : null
-  const all = useMemo(
-    () =>
-      (spots.data?.spots ?? []).filter((spot) => {
-        if (!here || spot.kind !== 'place') return true
-        const [c, r, w, d] = footprint(spot, size)
-        return !(c === here.col && r === here.row && spot.placement.level === here.level && w === here.width && d === here.depth)
-      }),
-    [spots.data, here, size],
-  )
+  // Every spot the bin could go, best first. The server leaves out the one it's in.
+  const all = spots.data?.spots ?? NO_SPOTS
   const top = all.slice(0, SHOWN)
 
   const [mode, setMode] = useState<Mode>('suggested')
@@ -137,9 +118,16 @@ export default function Placer({
     retry: false,
   })
   const save = useChange((spot: Spot, tag: string) => send(spot, { etag: tag }))
+  // What the button needs, and Enter with it: a spot, and no refusal from the dry run.
+  const canSave = Boolean(chosen) && !dry.error && !save.isPending
+  // Set at once, where `save.isPending` waits for the next render: a second Enter or
+  // click straight after the first mustn't send the change twice.
+  const saving = useRef(false)
   const commit = async () => {
-    if (!chosen) return
+    if (!chosen || !canSave || saving.current) return
+    saving.current = true
     const change = await save.mutateAsync(chosen).catch(() => null)
+    saving.current = false
     if (change) onSaved(change)
   }
 
@@ -166,6 +154,8 @@ export default function Placer({
     if (next) choose(next)
   }
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
+    // With Command, Control or Option held the key is the browser's: reload, back, and so on.
+    if (e.metaKey || e.ctrlKey || e.altKey) return
     const step = ARROWS[e.key]
     if (step) {
       e.preventDefault()
@@ -173,7 +163,7 @@ export default function Placer({
     } else if ((e.key === 'r' || e.key === 'R') && turns(size)) {
       e.preventDefault()
       turn()
-    } else if (e.key === 'Enter' && chosen) {
+    } else if (e.key === 'Enter') {
       e.preventDefault()
       void commit()
     }
@@ -244,12 +234,7 @@ export default function Placer({
         <p className={s.muted}>Checking…</p>
       )}
       <ProblemNote error={save.error} />
-      <button
-        type="button"
-        className={b.primary}
-        onClick={() => void commit()}
-        disabled={save.isPending || Boolean(dry.error)}
-      >
+      <button type="button" className={b.primary} onClick={() => void commit()} disabled={!canSave}>
         {save.isPending ? 'Saving…' : code ? `Move ${code} here` : 'Put it here'}
       </button>
     </section>
@@ -287,7 +272,6 @@ export default function Placer({
           {mode === 'suggested' ? (
             <ol className={s.options} aria-label="Best spots">
               {top.map((spot, i) => {
-                const [place, what] = splitReason(spot)
                 const covers = coversText(spot, model)
                 return (
                   <li key={spotKey(spot)}>
@@ -301,8 +285,8 @@ export default function Placer({
                         {i + 1}
                       </span>
                       <span className={s.optionText}>
-                        <span className={s.place}>{place}</span>
-                        <span>{what}</span>
+                        <span className={s.place}>{sentence(spot.where)}</span>
+                        <span>{sentence(spot.how)}</span>
                         {covers && <span className={s.covers}>{covers}</span>}
                       </span>
                     </button>
@@ -341,7 +325,7 @@ export default function Placer({
               </div>
               {chosen && (
                 <p className={s.handChoice}>
-                  <span className={s.place}>{splitReason(chosen)[0]}</span> {splitReason(chosen)[1]}
+                  <span className={s.place}>{sentence(chosen.where)}</span> {sentence(chosen.how)}
                   {coversText(chosen, model) && <span className={s.covers}> · {coversText(chosen, model)}</span>}
                 </p>
               )}

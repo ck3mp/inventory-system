@@ -5,15 +5,16 @@ import { useCanEdit, useChange } from '../changes'
 import { useDrawerView } from '../drawer'
 import { plural } from '../format'
 import { useDrawerModel } from '../model'
-import { sentence, useNotify } from '../notify'
+import { useNotify } from '../notify'
 import b from '../ui/buttons.module.css'
 import Dialog from '../ui/Dialog'
 import ProblemNote from '../ui/ProblemNote'
 import s from './Renumber.module.css'
 
 // Renumbering codes (F8): an explicit action, previewed first with a dry run. Afterwards it
-// lists the bins whose code changed, so their labels can be updated. Old codes are kept, so
-// an old label still finds its bin.
+// lists the bins whose code changed, so their labels can be updated. Each bin keeps its
+// old code as a previous code, but a renumber can give that code to another bin, so an
+// old label is no longer safe to go by.
 
 function Mapping({ renamed, after }: { renamed: Record<string, string>; after: boolean }) {
   const model = useDrawerModel()
@@ -49,7 +50,7 @@ function RenumberDialog({ onClose }: { onClose: () => void }) {
     const change = await apply.mutateAsync(null).catch(() => null)
     if (!change) return
     setDone(change)
-    notify(sentence(change.summary.split(':')[0]), 'done')
+    notify(`Renumbered ${plural(Object.keys(change.renamed).length, 'bin')}`, 'done')
   }
 
   if (done) {
@@ -63,7 +64,10 @@ function RenumberDialog({ onClose }: { onClose: () => void }) {
           </button>
         }
       >
-        <p>Their codes changed. The old codes are kept, so old labels still find them until you relabel.</p>
+        <p>
+          Their codes changed. Relabel them now: an old label may show a code that another bin has since been given. Each
+          bin’s details list the codes it had before.
+        </p>
         <Mapping renamed={done.renamed} after />
       </Dialog>
     )
@@ -84,8 +88,8 @@ function RenumberDialog({ onClose }: { onClose: () => void }) {
       }
     >
       <p>
-        Numbers each category from the front of the drawer to the back, so codes follow where bins are. Old codes are
-        kept, so old labels still find their bins.
+        Numbers each category from the front of the drawer to the back, so codes follow where bins are. Every bin whose
+        code changes needs a new label, because its old code may go to another bin.
       </p>
       {preview.isPending ? (
         <p className={s.muted}>Working out the new codes…</p>

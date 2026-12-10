@@ -1,6 +1,19 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import { address, change, drawerFetches, FakeEventSource, field, open, recoded, SAMPLE, serveApi, setUp, view } from '../test/helpers'
+import {
+  address,
+  change,
+  drawerFetches,
+  FakeEventSource,
+  field,
+  fill,
+  open,
+  recoded,
+  SAMPLE,
+  serveApi,
+  setUp,
+  view,
+} from '../test/helpers'
 
 // Editing a bin (F3): fields save as you leave them, with the drawer's ETag, and the server
 // checks each change. A new category asks first, since it gives the bin a new code.
@@ -118,28 +131,102 @@ describe('editing a bin', () => {
     expect(server.writes()).toEqual([])
   })
 
-  it('shows why the server refused a change, rule by rule', async () => {
-    const server = serveApi((call) =>
-      call.method === 'PATCH'
-        ? [
-            422,
-            {
-              error: 'invalid',
-              detail: 'That would break the layout rules.',
-              issues: [{ level: 'error', code: 'W1', message: 'outside the drawer (12 × 8 × 4)' }],
-            },
-          ]
-        : undefined,
-    )
-    await editing('W1', server)
+  const TOO_BIG = {
+    error: 'invalid',
+    detail: 'That would break the layout rules.',
+    issues: [{ level: 'error', code: 'W1', message: 'outside the drawer (12 × 8 × 4)' }],
+  }
+  const sizeBoxes = () => {
     const size = screen.getByRole('group', { name: 'Size in grid units' })
-    const [width] = within(size).getAllByRole('textbox')
-    fireEvent.change(width, { target: { value: '20' } })
-    fireEvent.blur(width)
+    return { size, boxes: within(size).getAllByRole('textbox') as HTMLInputElement[] }
+  }
+
+  it('shows why the server refused a change, rule by rule, under the field it refused', async () => {
+    const server = serveApi((call) => (call.method === 'PATCH' ? [422, TOO_BIG] : undefined))
+    await editing('W1', server)
+    const { size, boxes } = sizeBoxes()
+    fireEvent.change(boxes[0], { target: { value: '20' } })
+    fireEvent.blur(boxes[0])
     const alert = await screen.findByRole('alert')
     expect(alert.textContent).toBe('That would break the layout rules.W1: outside the drawer (12 × 8 × 4)')
+    expect(size.parentElement!.contains(alert)).toBe(true)
+    expect(field('Name').parentElement!.parentElement!.contains(alert)).toBe(false)
     expect(status().textContent).toBe('Not saved')
     expect(server.writes()[0].body).toEqual({ size: { width: 20, depth: 2, height: 2 } })
+  })
+
+  it('goes on saying a field was refused after another one is saved, until that field changes', async () => {
+    const server = serveApi((call) => {
+      if (call.method !== 'PATCH') return
+      return 'size' in (call.body as object) ? [422, TOO_BIG] : [200, change()]
+    })
+    await editing('W1', server)
+    const { boxes } = sizeBoxes()
+    fireEvent.change(boxes[0], { target: { value: '20' } })
+    fireEvent.blur(boxes[0])
+    await screen.findByRole('alert')
+
+    // the notes are saved, but the size on screen still isn't the saved one
+    fill('Notes', 'Top shelf')
+    await waitFor(() => expect(drawerFetches(server.fetch)).toBe(2))
+    await waitFor(() => expect(status().textContent).toBe('Not saved'))
+    expect(screen.getByRole('alert').textContent).toContain('outside the drawer')
+    expect(boxes[0].value).toBe('20')
+
+    fireEvent.change(boxes[0], { target: { value: '2' } })
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(status().textContent).toBe('Saved')
+  })
+
+  it('Escape in a size box puts the size back, and leaves the panel open', async () => {
+    const server = serveApi((call) => (call.method === 'PATCH' ? [422, TOO_BIG] : undefined))
+    const { router } = await editing('W1', server)
+    const { boxes } = sizeBoxes()
+    fireEvent.change(boxes[2], { target: { value: '9' } })
+    fireEvent.blur(boxes[2])
+    await screen.findByRole('alert')
+
+    fireEvent.keyDown(boxes[2], { key: 'Escape' })
+    expect(boxes.map((box) => box.value)).toEqual(['2', '2', '2'])
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(screen.getByRole('heading', { name: 'Editing W1' })).toBeTruthy()
+    expect(address(router)).toBe('/map?bin=W1')
+    fireEvent.blur(boxes[2])
+    expect(server.writes()).toHaveLength(1) // nothing more to save
+  })
+
+  it('moves between the usage choices with the arrow keys without saving the ones passed over', async () => {
+    const server = serveApi((call) => (call.method === 'PATCH' ? [200, change()] : undefined))
+    await editing('W1', server)
+    const usage = (name: string) => screen.getByRole('radio', { name })
+    usage('Most used').focus()
+    for (const from of ['Most used', 'Regular', 'Occasional']) fireEvent.keyDown(usage(from), { key: 'ArrowRight' })
+    expect(document.activeElement).toBe(usage('Rarely'))
+    expect(usage('Most used').getAttribute('aria-checked')).toBe('true')
+    await new Promise((soon) => setTimeout(soon))
+    expect(server.writes()).toEqual([])
+
+    fireEvent.click(usage('Rarely')) // what Space or Enter does on the one with the focus
+    await waitFor(() => expect(server.writes().map((c) => c.body)).toEqual([{ usage: 4 }]))
+  })
+
+  it('offers “Empty spare” only to a bin in the spares category', async () => {
+    const server = serveApi(() => undefined)
+    const { unmount } = await editing('W1', server)
+    expect(screen.getAllByRole('radio').map((r) => r.textContent)).toEqual(['Most used', 'Regular', 'Occasional', 'Rarely'])
+    unmount()
+    await editing('Z1', server)
+    expect(screen.getByRole('radio', { name: 'Empty spare' }).getAttribute('aria-checked')).toBe('true')
+  })
+
+  it('stops editing when another bin is chosen', async () => {
+    const server = serveApi(() => undefined)
+    const { router } = await editing('X3', server)
+    await act(() => router.navigate('/map?bin=W1'))
+    expect(await details().findByRole('heading', { name: 'Hook-up wire' })).toBeTruthy()
+    await act(() => router.navigate('/map?bin=X3'))
+    expect(await details().findByRole('heading', { name: 'Magnets' })).toBeTruthy()
+    expect(screen.queryByRole('heading', { name: 'Editing X3' })).toBeNull()
   })
 
   it('checks the size is whole grid units before sending it', async () => {

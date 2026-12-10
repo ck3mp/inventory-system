@@ -1,7 +1,7 @@
 // How bins are described in words: places, steps and labels. The facts themselves
 // (what's above, what to lift) come from the server; this only phrases them.
 
-import { isPlaced, type BinInfo, type PlacedBin } from './model'
+import { isPlaced, type BinInfo, type DrawerModel, type PlacedBin } from './model'
 
 /** "3" or "3–5". */
 export function span([first, last]: [number, number]): string {
@@ -14,6 +14,14 @@ export function andList(codes: string[]): string {
   return `${codes.slice(0, -1).join(', ')} and ${codes[codes.length - 1]}`
 }
 
+/** Bins a spot would cover, each with how often it's used: "M1 (rarely)", or "Z1" for a spare. */
+export function withUsage(codes: string[], model: DrawerModel): string[] {
+  return codes.map((code) => {
+    const tier = model.byCode.get(code)?.tier
+    return tier ? `${code} (${tier.name.toLowerCase()})` : code
+  })
+}
+
 /** The short name if it has one: what fits on the map. */
 export function shortName(info: BinInfo): string {
   return info.bin.short_name || info.bin.name
@@ -21,6 +29,18 @@ export function shortName(info: BinInfo): string {
 
 export function usageName(info: BinInfo): string {
   return info.tier?.name ?? 'Empty spare'
+}
+
+/** The choice that stands for no usage in a form. */
+export const NO_USAGE = 'none'
+
+/**
+ * How often a bin is used, as choices for a form: the drawer's tiers, and "Empty spare"
+ * for a bin in the spares category only. The server refuses it for any other.
+ */
+export function usageOptions(model: DrawerModel, category: string): { value: string; label: string }[] {
+  const tiers = model.tiers.map((t) => ({ value: String(t.tier), label: t.name }))
+  return category === model.sparesCategory ? [...tiers, { value: NO_USAGE, label: 'Empty spare' }] : tiers
 }
 
 /** "Cols 1–2 · rows 6–8 · level 3 · turned", or "No home yet". */

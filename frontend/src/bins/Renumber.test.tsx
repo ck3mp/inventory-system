@@ -22,11 +22,14 @@ describe('renumbering codes', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Renumber codes' }))
     const ask = screen.getByRole('dialog', { name: 'Renumber codes' })
     await waitFor(() => expect(items(ask)).toEqual(['U2→U3Memory cards', 'U3→U2USB sticks']))
+    // U2's label would now find the other bin: old codes are no way to tell them apart
+    expect(within(ask).getByText(/Every bin whose code changes needs a new label/)).toBeTruthy()
     expect(api.writes()).toEqual([])
 
     fireEvent.click(within(ask).getByRole('button', { name: 'Renumber 2 bins' }))
     const done = await screen.findByRole('dialog', { name: 'Relabel these bins' })
     expect(items(done).map((t) => t!.slice(0, 5))).toEqual(['U2→U3', 'U3→U2'])
+    expect(within(done).getByText(/an old label may show a code that another bin has since been given/)).toBeTruthy()
     expect(api.writes()).toMatchObject([{ method: 'POST', url: '/api/renumber', headers: { 'If-Match': `"${SAMPLE.etag}"` } }])
     expect(screen.getByText('Renumbered 2 bins')).toBeTruthy()
     fireEvent.click(within(done).getByRole('button', { name: 'Done' }))

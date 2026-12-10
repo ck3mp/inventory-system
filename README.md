@@ -322,7 +322,8 @@ Chrome and in WebKit (Safari's engine) as an iPhone. They cover the definition o
 the spec: adding a bin from the suggestions, placing by hand, the server refusing
 overlapping, floating and tipping placements and moves of buried bins (from a page
 tampered with to send them), applying an Improve move, restoring a backup, and Find, the
-map and a bin's details on the phone. Install the browsers once with
+map and a bin's details on the phone. They also cover editing a bin, renumbering, and
+live updates between two pages. Install the browsers once with
 `npx playwright install chromium webkit`.
 
 After changing the API, update the frontend's copy of its description and the types made

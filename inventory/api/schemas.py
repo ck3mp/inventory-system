@@ -280,8 +280,8 @@ class Spot(Model):
     score: float = Field(description="Lower is better")
     score_parts: dict[str, float]
     where: str = Field(description='e.g. "cols 9-10, rows 1-2, level 2", with en dashes')
-    how: str = Field(description='e.g. "on top of M1 Fuses; covers M1"')
-    reason: str = Field(description="The two as one line: `where`, a colon, `how`")
+    how: str = Field(description='What it goes on or under, e.g. "on top of M1 Fuses"')
+    reason: str = Field(description="One line: `where`, `how` and what it covers")
 
 
 class Suggestions(Model):
