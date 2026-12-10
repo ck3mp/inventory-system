@@ -18,7 +18,7 @@ from fastapi.responses import JSONResponse
 from fastapi.sse import EventSourceResponse, ServerSentEvent
 
 from .. import __version__
-from ..layout import improve, model, ops, suggest, validate
+from ..layout import model, ops, suggest, validate
 from . import schemas
 from .errors import ApiError, status_of
 from .schemas import issue
@@ -265,7 +265,7 @@ def suggest_spots(body: schemas.SuggestRequest, store: Store) -> Any:
         top=None if body.all else body.top,
     )
     dr = model.Drawer(data)
-    return {"spots": [{**s.to_dict(), "reason": s.describe(dr)} for s in spots]}
+    return {"spots": [s.to_dict(dr) for s in spots]}
 
 
 @router.get("/improve", response_model=schemas.Improvement, responses=_errors(423, 503))
@@ -279,14 +279,7 @@ def improve_layout(store: Store) -> Any:
         raise Unavailable(snap)
     if snap.errors:
         raise ReadOnly(snap.errors)
-    total, moves = improve.improve(snap.document)
-    dr = model.Drawer(snap.document)
-    return {
-        "etag": snap.etag,
-        "total": round(total.total, 2),
-        "parts": {k: round(v, 2) for k, v in total.parts.items()},
-        "moves": [m.to_dict(dr) for m in moves],
-    }
+    return {"etag": snap.etag, **store.improved(snap)}
 
 
 @router.post("/validate", response_model=schemas.Validation, dependencies=JSON_BODY)

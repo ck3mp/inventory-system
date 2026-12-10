@@ -11,13 +11,16 @@ The app has one DrawerStore. It
   by hand is written in place;
 - makes every change through inventory.layout.ops, and refuses it if the caller's
   ETag is stale or the file on disk already breaks the rules (read-only mode);
+- works out what's derived from the drawer, and the moves that would improve it, once
+  per version of the file;
 - backs up the previous version before each change it saves, and whenever it notices
   an outside edit;
 - logs one line per change and tells live-update subscribers, about its own changes
   and about any outside edit a request notices.
 
 Everything that reads or writes the file holds one lock, so the API's worker threads
-never interleave.
+never interleave. Improve has a lock of its own: it takes long enough that nothing else
+should wait behind it.
 """
 
 from __future__ import annotations
@@ -33,7 +36,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Literal
 
-from ..layout import derive, model, ops, validate
+from ..layout import derive, improve, model, ops, validate
 from . import backups
 from .drawer import DrawerSnapshot, read_drawer, signature
 
@@ -125,6 +128,8 @@ class DrawerStore:
         # None in a queue means "stop": the app is shutting down.
         self._subscribers: dict[asyncio.Queue[Event | None], asyncio.AbstractEventLoop] = {}
         self._derived: tuple[DrawerSnapshot, dict[str, Any] | None] | None = None
+        self._improve_lock = threading.Lock()
+        self._improved: tuple[DrawerSnapshot, dict[str, Any]] | None = None
         self._snap = self._read()
         self._prune_quietly()
 
@@ -171,6 +176,21 @@ class DrawerStore:
                 ok = doc is not None and not validate.check_shape(doc)
                 self._derived = (snap, derive.derive(doc) if doc is not None and ok else None)
             return self._derived[1]
+
+    def improved(self, snap: DrawerSnapshot) -> dict[str, Any]:
+        """inventory.layout.improve for a snapshot whose drawer passes the rules, as
+        plain data, worked out once per version. Two requests at once work it out once:
+        the second waits for the first. Reads and changes don't wait, because this
+        holds its own lock, not the file's."""
+        with self._improve_lock:
+            if self._improved is None or self._improved[0] is not snap:
+                doc = snap.document
+                assert doc is not None
+                total, moves = improve.improve(doc)
+                # kept as plain data: each move carries a whole changed drawer
+                answer = improve.to_dict(total, moves, model.Drawer(doc))
+                self._improved = (snap, answer)
+            return self._improved[1]
 
     def _read(self) -> DrawerSnapshot:
         snap = read_drawer(self.path)

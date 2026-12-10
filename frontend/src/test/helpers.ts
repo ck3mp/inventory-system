@@ -102,7 +102,18 @@ export function change(over: Partial<Change> = {}): Change {
 
 /** A spot as /api/suggest gives it. */
 export function spot(over: Partial<Spot> & Pick<Spot, 'placement'>): Spot {
-  return { kind: 'place', sits_on: [], covers: [], lifts: null, score: 1, score_parts: {}, reason: 'somewhere: on the drawer floor', ...over }
+  return {
+    kind: 'place',
+    sits_on: [],
+    covers: [],
+    lifts: null,
+    score: 1,
+    score_parts: {},
+    where: 'somewhere',
+    how: 'on the drawer floor',
+    reason: 'somewhere: on the drawer floor',
+    ...over,
+  }
 }
 
 /** The sample drawer with one bin's code changed everywhere, the old one kept as a previous code. */

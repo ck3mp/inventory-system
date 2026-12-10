@@ -110,6 +110,9 @@ class Derived(Model):
     bins: dict[str, PlacedBinFacts | UnplacedBinFacts]
     levels: list[LevelView]
     free_cells: list[tuple[int, int]] = Field(description="[col, row] of empty floor squares")
+    spares_category: str = Field(
+        description="The category for empty spares, the only bins that may have no usage"
+    )
     volume: Volume
     counts: Counts
 
@@ -208,7 +211,6 @@ class AddBin(Model):
     compartments: Positive | None = None
     keywords: list[StrictStr] = []
     notes: StrictStr = ""
-    code: StrictStr | None = Field(default=None, description="Defaults to the next free code")
     placement: PlacementIn | None = None
     slide_under: StrictStr | None = Field(
         default=None, description="A top bin with the same footprint to slide under"
@@ -277,7 +279,9 @@ class Spot(Model):
     lifts: str | None = Field(description="slide_under: the bin that goes back on top")
     score: float = Field(description="Lower is better")
     score_parts: dict[str, float]
-    reason: str = Field(description='e.g. "cols 9-10, rows 1-2, level 2: on top of M1 Fuses"')
+    where: str = Field(description='e.g. "cols 9-10, rows 1-2, level 2", with en dashes')
+    how: str = Field(description='e.g. "on top of M1 Fuses; covers M1"')
+    reason: str = Field(description="The two as one line: `where`, a colon, `how`")
 
 
 class Suggestions(Model):

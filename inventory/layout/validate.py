@@ -79,10 +79,10 @@ def check_rules(data: dict) -> list[Issue]:
             )
         usage = b.get("usage")
         if usage is None:
-            if b.get("category") != "Z":
+            if b.get("category") != document.SPARES:
                 message = (
                     f"needs a usage, one of {sorted(tiers)}: "
-                    "only empty spares (category Z) have none"
+                    f"only empty spares (category {document.SPARES}) have none"
                 )
                 issues.append(Issue("error", c, message))
         elif usage not in tiers:

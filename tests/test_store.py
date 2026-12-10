@@ -150,6 +150,49 @@ def test_derived_data_is_worked_out_once_per_version(path):
     assert s.derived(s.snapshot) is not first
 
 
+def test_improve_is_worked_out_once_per_version(path, monkeypatch):
+    calls = []
+    real = store_module.improve.improve
+    monkeypatch.setattr(store_module.improve, "improve", lambda data: calls.append(1) or real(data))
+    s = store_for(path)
+    first = s.improved(s.snapshot)
+    assert first["total"] == pytest.approx(511.75) and first["moves"][0]["code"] == "U3"
+    assert s.improved(s.current()) is first and len(calls) == 1
+    s.apply(lambda d: ops.update_bin(d, "B1", {"usage": 2}), if_match=s.snapshot.etag)
+    assert s.improved(s.snapshot)["total"] != first["total"] and len(calls) == 2
+
+
+def test_two_requests_for_improve_at_once_work_it_out_once(path, monkeypatch):
+    calls = []
+    working, carry_on = threading.Event(), threading.Event()
+    real = store_module.improve.improve
+
+    def slow(data):
+        calls.append(1)
+        working.set()
+        carry_on.wait(5)
+        return real(data)
+
+    monkeypatch.setattr(store_module.improve, "improve", slow)
+    s = store_for(path)
+    answers = []
+    threads = [
+        threading.Thread(target=lambda: answers.append(s.improved(s.snapshot))) for _ in range(2)
+    ]
+    for t in threads:
+        t.start()
+    assert working.wait(5)
+    # While it's being worked out the drawer can still be read and changed: Improve has
+    # its own lock. With the file's lock, these two lines would wait for it to finish.
+    s.current()
+    s.apply(lambda d: ops.update_bin(d, "B1", {"usage": 2}), if_match="*", dry_run=True)
+    assert answers == []
+    carry_on.set()
+    for t in threads:
+        t.join(5)
+    assert len(calls) == 1 and answers[0] is answers[1]
+
+
 def test_nothing_is_derived_from_a_badly_shaped_file(path):
     data = json.loads(path.read_text())
     data["bins"][0]["size"] = "2x2x1"

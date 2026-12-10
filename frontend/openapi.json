@@ -1226,18 +1226,6 @@
             "title": "Notes",
             "default": ""
           },
-          "code": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Code",
-            "description": "Defaults to the next free code"
-          },
           "placement": {
             "anyOf": [
               {
@@ -1709,6 +1697,11 @@
             "title": "Free Cells",
             "description": "[col, row] of empty floor squares"
           },
+          "spares_category": {
+            "type": "string",
+            "title": "Spares Category",
+            "description": "The category for empty spares, the only bins that may have no usage"
+          },
           "volume": {
             "$ref": "#/components/schemas/Volume"
           },
@@ -1723,6 +1716,7 @@
           "bins",
           "levels",
           "free_cells",
+          "spares_category",
           "volume",
           "counts"
         ],
@@ -2635,10 +2629,20 @@
             "type": "object",
             "title": "Score Parts"
           },
+          "where": {
+            "type": "string",
+            "title": "Where",
+            "description": "e.g. \"cols 9-10, rows 1-2, level 2\", with en dashes"
+          },
+          "how": {
+            "type": "string",
+            "title": "How",
+            "description": "e.g. \"on top of M1 Fuses; covers M1\""
+          },
           "reason": {
             "type": "string",
             "title": "Reason",
-            "description": "e.g. \"cols 9-10, rows 1-2, level 2: on top of M1 Fuses\""
+            "description": "The two as one line: `where`, a colon, `how`"
           }
         },
         "additionalProperties": false,
@@ -2651,6 +2655,8 @@
           "lifts",
           "score",
           "score_parts",
+          "where",
+          "how",
           "reason"
         ],
         "title": "Spot"

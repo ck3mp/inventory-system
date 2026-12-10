@@ -62,8 +62,8 @@ class DrawerSnapshot:
         return [i for i in self.issues if i.level == "warning"]
 
     def summary(self) -> dict[str, Any] | None:
-        """Counts for the health line and the placeholder page; None if the
-        document's shape is too broken to count."""
+        """Counts for the health check and the drawer view; None if the document's
+        shape is too broken to count."""
         if self.document is None or validate.check_shape(self.document):
             return None
         dr = model.Drawer(self.document)

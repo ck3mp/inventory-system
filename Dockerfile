@@ -48,9 +48,9 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 
 FROM ${PYTHON_IMAGE}
 
-# /data holds drawer.json, and the app's logs (and, later, backups). Mount
-# the folder, never the single file: saving replaces the file by renaming a
-# new one over it, which a single-file bind mount doesn't allow.
+# /data holds drawer.json, its backups and the app's logs. Mount the folder,
+# never the single file: saving replaces the file by renaming a new one over
+# it, which a single-file bind mount doesn't allow.
 RUN groupadd --system --gid 1000 app \
  && useradd --system --uid 1000 --gid app --home-dir /app --no-create-home app \
  && mkdir -p /app /data \

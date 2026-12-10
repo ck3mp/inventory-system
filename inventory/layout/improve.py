@@ -68,10 +68,20 @@ class Move:
             "total": round(self.total, 2),
             "parts": {k: round(v, 2) for k, v in self.parts.items()},
             "why": self.why,
-            "spot": {**self.spot.to_dict(), "reason": self.spot.describe(dr)},
+            "spot": self.spot.to_dict(dr),
             "summary": self.change.summary,
             "steps": self.change.steps,
         }
+
+
+def to_dict(total: Score, moves: list[Move], dr: model.Drawer) -> dict:
+    """improve()'s answer as plain data: what `inventory improve --json` prints and the
+    API sends."""
+    return {
+        "total": round(total.total, 2),
+        "parts": {k: round(v, 2) for k, v in total.parts.items()},
+        "moves": [m.to_dict(dr) for m in moves],
+    }
 
 
 def score(data: dict, drawer_id: str | None = None) -> Score:
@@ -208,12 +218,7 @@ def main(argv: list[str], drawer: str) -> int:
         return 2
     dr = model.Drawer(data)
     if a.json:
-        out = {
-            "total": round(total.total, 2),
-            "parts": {k: round(v, 2) for k, v in total.parts.items()},
-            "moves": [m.to_dict(dr) for m in moves],
-        }
-        print(json.dumps(out, indent=2, ensure_ascii=False))
+        print(json.dumps(to_dict(total, moves, dr), indent=2, ensure_ascii=False))
         return 0
     print(f"Drawer total {total.total:.1f} (lower is better)")
     if not moves:

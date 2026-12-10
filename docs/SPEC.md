@@ -190,9 +190,10 @@ with `--env-file` support as in smartthings-pushover. Blank means the default.
     with the server first (a CORS preflight), and the app allows no other origins, so
     other websites can't quietly send it changes.
   - `ALLOWED_HOSTS` blocks DNS rebinding.
-- **Ready for a reverse proxy:** there is no HTTPS yet, but one is planned. The app honours
-  forwarded headers, keeps live updates working through a proxy (regular heartbeats, no
-  buffering) and uses relative URLs only.
+- **Ready for a reverse proxy:** there is no HTTPS yet, but one is planned. The app keeps
+  live updates working through a proxy (regular heartbeats, no buffering) and uses
+  relative URLs only. It doesn't trust forwarded headers from another container yet;
+  nothing needs the scheme or the caller's address until the proxy arrives.
 
 ## Design and devices
 
@@ -252,7 +253,8 @@ a readable label (e.g. "W2 Wire assortment, on top, cols 12–14, rows 1–3"). 
 contrast guidelines in both themes. Everything works from the keyboard on desktop.
 
 **Speed:** the first load over the home network feels instant on the phone. Keep the
-JavaScript bundle under about 200 KB gzipped.
+JavaScript bundle under about 200 KB gzipped. The app sends it that way: pages, scripts,
+styles and the drawer's JSON go out gzipped.
 
 ## Features: MVP
 
@@ -365,15 +367,15 @@ All endpoints are JSON. Writes need `Content-Type: application/json` and
 | Method | Path | Does |
 |---|---|---|
 | GET | `/api/health` | Version, and the drawer as last read; doesn't check the file |
-| GET | `/api/drawer` | The whole document plus derived data: top view (with visible parts), above/below/sits-on per bin, reach steps, level views, free cells, volume used, current issues. Returns an ETag; answers `304` to a matching `If-None-Match` |
+| GET | `/api/drawer` | The whole document plus derived data: top view (with visible parts), above/below/sits-on per bin, reach steps, level views, free cells, volume used, the spares category, current issues. Returns an ETag; answers `304` to a matching `If-None-Match` |
 | GET | `/api/events` | Server-sent events: `changed` when the drawer changes, plus regular heartbeats |
-| GET | `/api/improve` | The drawer's total score and the moves that would lower it, biggest gain first (F9) |
-| POST | `/api/bins` | Add a bin (`placement` or `slide_under` optional). `?dry_run=1` checks without saving |
+| GET | `/api/improve` | The drawer's total score and the moves that would lower it, biggest gain first (F9). Worked out once per version of the drawer |
+| POST | `/api/bins` | Add a bin (`placement` or `slide_under` optional). Its code is always the next one in its category. `?dry_run=1` checks without saving |
 | PATCH | `/api/bins/{code}` | Edit the fields listed in F3 (only those) |
 | POST | `/api/bins/{code}/move` | Body `{placement}` or `{slide_under: "E5"}` |
 | POST | `/api/bins/{code}/unplace` | Keep the bin, clear its placement |
 | DELETE | `/api/bins/{code}` | Delete a bin |
-| POST | `/api/suggest` | Body `{size, usage, category}` or `{move: code}`, plus `top` or `all: true`; returns ranked spots from `suggest.suggest` |
+| POST | `/api/suggest` | Body `{size, usage, category}` or `{move: code}`, plus `top` or `all: true`; returns ranked spots from `suggest.suggest`. Each says `where` it is and `how` the bin gets there, as text |
 | POST | `/api/validate` | Validate a document sent in the body; returns the issues |
 | POST | `/api/renumber` | `?dry_run=1` returns the mapping; otherwise applies it |
 
@@ -403,6 +405,9 @@ delay), `changed` when the app changes the drawer or a request notices that the 
 replaced by hand (`{etag, state, source, summary, at}`, where `source` is `app` or
 `outside`), and a `: ping` comment every 15 seconds. When the app stops, open streams end
 at once, and browsers reconnect to the next container.
+
+Answers of 1 KB or more are gzipped for a client that accepts it. Live updates are a
+stream and the fonts are compressed already, so those go as they are.
 
 The OpenAPI description is at `/api/openapi.json`, with interactive docs at `/api/docs`.
 
