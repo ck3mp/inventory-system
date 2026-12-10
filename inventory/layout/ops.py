@@ -13,8 +13,8 @@ be made, an EditError says why in plain English:
   Invalid    the result would break the schema or the drawer rules; `issues` lists them
   EditError  anything else: a bad value, a code that's taken, a footprint that doesn't fit
 
-A file that already breaks the rules can still be edited, so a bad hand edit can be put
-right; the result just has to be valid.
+A drawer that already breaks the rules can't be changed here (Invalid again): the app is
+read-only until the file is put right by restoring a backup.
 """
 
 from __future__ import annotations
@@ -40,7 +40,7 @@ EDITABLE = (
     "category",
     "size",
 )
-SHORT_NAME_LENGTH = 16  # the default short name is the name cut to this length
+SHORT_NAME_LENGTH = 15  # the default short name is the name cut to this length
 
 
 class EditError(ValueError):
@@ -66,7 +66,7 @@ class Blocked(EditError):
 class Invalid(EditError):
     def __init__(self, issues: list[validate.Issue], already: bool = False) -> None:
         lead = (
-            "The drawer file already breaks the rules, and this change doesn't fix it:"
+            "The drawer already breaks the rules, so it can't be changed until that's fixed:"
             if already
             else "That would break the drawer rules:"
         )
@@ -114,29 +114,29 @@ def add_bin(
     """
     if placement is not None and slide_under is not None:
         raise EditError("Give a placement or a bin to slide under, not both.")
-    data, before = _start(data)
-    category = cast(str, _clean(data, "category", category))
+    data = _start(data)
+    category = cast(str, clean(data, "category", category))
     if code is None:
         code = next_code(data, category)
     elif not (isinstance(code, str) and re.match(document.CODE_PATTERN, code)):
         raise EditError(f"{code!r} isn't a code like {category}12.")
     if code in _bins(data):
         raise EditError(f"{code} already exists.")
-    name = cast(str, _clean(data, "name", name))
+    name = cast(str, clean(data, "name", name))
     b = {
         "code": code,
         "name": name,
-        "short_name": _clean(data, "short_name", short_name)
+        "short_name": clean(data, "short_name", short_name)
         if short_name
         else name[:SHORT_NAME_LENGTH],
-        "contents": _clean(data, "contents", contents),
+        "contents": clean(data, "contents", contents),
         "category": category,
-        "usage": _clean(data, "usage", usage),
-        "size": _clean(data, "size", size),
-        "compartments": _clean(data, "compartments", compartments),
-        "keywords": _clean(data, "keywords", keywords),
+        "usage": clean(data, "usage", usage),
+        "size": clean(data, "size", size),
+        "compartments": clean(data, "compartments", compartments),
+        "keywords": clean(data, "keywords", keywords),
         "placement": _placement(data, placement) if placement is not None else None,
-        "notes": _clean(data, "notes", notes),
+        "notes": clean(data, "notes", notes),
         "previous_codes": [],
     }
     data["bins"].append(b)
@@ -146,7 +146,7 @@ def add_bin(
     elif b["placement"] is not None:
         steps = [_put_step(data, code)]
     where = f" at {_where(b)}" if b["placement"] else ", with no home yet"
-    return _finish(data, before, f"added {code} {name}{where}", steps)
+    return _finish(data, f"added {code} {name}{where}", steps)
 
 
 def update_bin(data: dict, code: str, changes: dict) -> Change:
@@ -160,11 +160,11 @@ def update_bin(data: dict, code: str, changes: dict) -> Change:
             f"{', '.join(bad)} can't be changed here. You can change {', '.join(EDITABLE)}; "
             "use move to change where a bin sits."
         )
-    data, before = _start(data)
+    data = _start(data)
     b = _get(data, code)
     changed = []
     for k, v in changes.items():
-        v = _clean(data, k, v)
+        v = clean(data, k, v)
         if b.get(k) != v:
             b[k] = v
             changed.append(k)
@@ -184,7 +184,7 @@ def update_bin(data: dict, code: str, changes: dict) -> Change:
         summary = f"updated {code}: {', '.join(changed)}"
         if renamed:
             summary += f" (now {renamed[code]})"
-    return _finish(data, before, summary, steps, renamed)
+    return _finish(data, summary, steps, renamed)
 
 
 def move_bin(
@@ -193,10 +193,11 @@ def move_bin(
     """Put a bin somewhere new: at a placement, or under a top bin with the same footprint."""
     if (placement is None) == (slide_under is None):
         raise EditError("Give a new placement or a bin to slide under.")
-    data, before = _start(data)
+    data = _start(data)
     b = _get(data, code)
     _check_free(data, b, "move")
-    steps = [f"Take {code} out"] if b["placement"] else []
+    was = b["placement"]
+    steps = [f"Take {code} out"] if was else []
     b["placement"] = None
     if slide_under is not None:
         steps += _slide_under(data, code, slide_under)
@@ -204,38 +205,41 @@ def move_bin(
     else:
         assert placement is not None
         b["placement"] = _placement(data, placement)
+        if was and {"drawer": model.default_drawer_id(data), **was} == b["placement"]:
+            b["placement"] = was  # it's there already: nothing to do, and nothing to save
+            return _finish(data, f"no change to {code}")
         steps.append(_put_step(data, code))
         summary = f"moved {code} to {_where(b)}"
-    return _finish(data, before, summary, steps)
+    return _finish(data, summary, steps)
 
 
 def unplace_bin(data: dict, code: str) -> Change:
     """Keep the bin but take it out of the drawer (no home)."""
-    data, before = _start(data)
+    data = _start(data)
     b = _get(data, code)
     if not b["placement"]:
         raise EditError(f"{code} already has no home.")
     _check_free(data, b, "remove")
     b["placement"] = None
     return _finish(
-        data, before, f"removed {code} from the drawer (kept, with no home)", [f"Take {code} out"]
+        data, f"removed {code} from the drawer (kept, with no home)", [f"Take {code} out"]
     )
 
 
 def delete_bin(data: dict, code: str) -> Change:
     """The bin no longer exists."""
-    data, before = _start(data)
+    data = _start(data)
     b = _get(data, code)
     _check_free(data, b, "delete")
     data["bins"] = [x for x in data["bins"] if x is not b]
     steps = [f"Take {code} out"] if b["placement"] else []
-    return _finish(data, before, f"deleted {code} {b['name']}", steps)
+    return _finish(data, f"deleted {code} {b['name']}", steps)
 
 
 def renumber(data: dict) -> Change:
     """Number each category front to back: by row, then column, then level; bins with no
     home last. Old codes go into previous_codes so printed labels can be matched up."""
-    data, before = _start(data)
+    data = _start(data)
     mapping: dict[str, str] = {}
     for cat in (c["id"] for c in data["categories"]):
         group = [b for b in data["bins"] if b["category"] == cat]
@@ -261,7 +265,7 @@ def renumber(data: dict) -> Change:
         else "renumbered: nothing changed"
     )
     steps = [f"Relabel {o} as {n}" for o, n in renamed.items()]
-    return _finish(data, before, summary, steps, renamed)
+    return _finish(data, summary, steps, renamed)
 
 
 # ---------------------------------------------------------------------------
@@ -278,18 +282,16 @@ def next_code(data: dict, category: str) -> str:
     return f"{category}{max(used) + 1}"
 
 
-def _start(data: dict) -> tuple[dict, set[str]]:
-    """A copy to change, and the errors it already has (so they can be told apart)."""
-    shape = validate.check_shape(data)
-    if shape:
-        raise Invalid(shape, already=True)
-    before = {str(i) for i in validate.check(data) if i.level == "error"}
-    return copy.deepcopy(data), before
+def _start(data: dict) -> dict:
+    """A copy to change. The drawer has to pass the rules as it is."""
+    errors = [i for i in validate.check(data) if i.level == "error"]
+    if errors:
+        raise Invalid(errors, already=True)
+    return copy.deepcopy(data)
 
 
 def _finish(
     data: dict,
-    before: set[str],
     summary: str,
     steps: list[str] | None = None,
     renamed: dict[str, str] | None = None,
@@ -297,7 +299,7 @@ def _finish(
     issues = validate.check(data)
     errors = [i for i in issues if i.level == "error"]
     if errors:
-        raise Invalid(errors, already=all(str(i) in before for i in errors))
+        raise Invalid(errors)
     data["updated"] = today()
     return Change(
         data,
@@ -330,9 +332,7 @@ def _check_free(data: dict, b: dict, verb: str) -> None:
     rounds = derive.lift_order(_drawer_of(data, b), b["code"])
     if rounds:
         raise Blocked(
-            f"Can't {verb} {b['code']} while bins are on top: {_lower(derive.reach_text(rounds))} "
-            "first.",
-            rounds,
+            f"Can't {verb} {b['code']} while bins are on top: {derive.lift_first(rounds)}.", rounds
         )
 
 
@@ -347,7 +347,7 @@ def _slide_under(data: dict, code: str, target: str) -> list[str]:
     rounds = derive.lift_order(dr, target)
     if rounds:
         raise Blocked(
-            f"{target} isn't a top bin ({_lower(derive.reach_text(rounds))} first); "
+            f"{target} isn't a top bin ({derive.lift_first(rounds)}); "
             "only a top bin can go back on top.",
             rounds,
         )
@@ -380,8 +380,7 @@ def _put_step(data: dict, code: str) -> str:
     sits = sorted(_drawer_of(data, b).sits_on(code), key=derive.code_order(data))
     if b["placement"]["level"] == 1 or not sits:
         return f"Put {code} on the drawer floor at {_where(b)}"
-    on = sits[0] if len(sits) == 1 else ", ".join(sits[:-1]) + " and " + sits[-1]
-    return f"Put {code} on top of {on}"
+    return f"Put {code} on top of {derive.and_list(sits)}"
 
 
 def _where(b: dict) -> str:
@@ -389,20 +388,9 @@ def _where(b: dict) -> str:
     p = b["placement"]
     s = b["size"]
     w, d = (s["depth"], s["width"]) if p.get("rotated") else (s["width"], s["depth"])
-    text = (
-        f"{_span('col', p['col'], p['col'] + w - 1)}, {_span('row', p['row'], p['row'] + d - 1)}, "
-        f"level {p['level']}"
-    )
-    return text + (", turned" if p.get("rotated") else "")
-
-
-def _span(label: str, a: int, b: int) -> str:
-    """('col', 4, 4) -> 'col 4'; ('col', 3, 4) -> 'cols 3-4' with an en dash."""
-    return f"{label} {a}" if a == b else f"{label}s {a}\u2013{b}"
-
-
-def _lower(text: str) -> str:
-    return text[:1].lower() + text[1:]
+    cols = derive.span("col", p["col"], p["col"] + w - 1)
+    rows = derive.span("row", p["row"], p["row"] + d - 1)
+    return f"{cols}, {rows}, level {p['level']}" + (", turned" if p.get("rotated") else "")
 
 
 def _whole(v: object) -> bool:
@@ -432,8 +420,9 @@ def _placement(data: dict, placement: object) -> dict:
     return out
 
 
-def _clean(data: dict, name: str, value: object) -> object:
-    """Check and tidy a field value, or raise EditError saying what's wrong."""
+def clean(data: dict, name: str, value: object) -> object:
+    """Check and tidy a value for one of a bin's fields, or raise EditError saying what's
+    wrong. suggest.py checks what it's asked with this too."""
     if name == "name":
         if not isinstance(value, str) or not value.strip():
             raise EditError("A bin needs a name.")

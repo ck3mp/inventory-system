@@ -99,7 +99,10 @@ describe('drawer status', () => {
     serve(view({ state: 'invalid', issues: [error('B1 overlaps B2'), error('B3 floats')] }))
     open('/map?bin=W1')
     expect(await screen.findByText('Drawer file has errors')).toBeTruthy()
-    expect(screen.getByText(/^2 errors found\. You can look around, but nothing can be changed/)).toBeTruthy()
+    // the way out is a backup: the file is never corrected by hand
+    expect(
+      screen.getByText('2 errors found. You can look around, but nothing can be changed until the file is fixed: restore a backup, then reload the page.'),
+    ).toBeTruthy()
     const errors = within(screen.getByRole('list', { name: 'Errors in the drawer file' }))
     expect(errors.getAllByRole('listitem').map((li) => li.textContent)).toEqual(['B1: B1 overlaps B2', 'B1: B3 floats'])
     // read-only: no editing, and the actions are off

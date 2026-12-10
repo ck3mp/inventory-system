@@ -4,7 +4,8 @@ Usage:
     inventory improve
     inventory improve --json
 
-It reads --file, else the app's drawer file (see inventory.config).
+It reads --file, else the app's drawer file (see inventory.config). It exits 2, saying
+why, when the file can't be read or breaks the rules.
 
 `score(data)` is the drawer's total, the sum of the same parts suggest.py ranks spots by,
 for every placed bin. Lower is better:
@@ -117,19 +118,12 @@ def improve(data: dict, drawer_id: str | None = None) -> tuple[Score, list[Move]
         b = dr.bins[code]
         s = b["size"]
         size = (s["width"], s["depth"], s["height"])
-        here = (p.x + 1, p.y + 1, p.z + 1, p.w, p.d)
         best: tuple[float, suggest.Spot, Score] | None = None
-        tried = 0
-        for spot in suggest.ranked(dr, size, b.get("usage"), b["category"], move=code):
-            if spot.kind == "place" and (spot.col, spot.row, spot.level, spot.w, spot.d) == here:
-                continue
+        for spot in suggest.ranked(dr, size, b.get("usage"), b["category"], move=code)[:TRIES]:
             after = _score(model.Drawer(_moved(data, code, spot, s["height"]), dr.id))
             gain = before.total - after.total
             if best is None or gain > best[0]:
                 best = (gain, spot, after)
-            tried += 1
-            if tried == TRIES:
-                break
         if best is None or best[0] < MIN_GAIN:
             continue
         gain, spot, after = best
@@ -183,7 +177,7 @@ def _why(
     if parts["hidden"] > 0:
         uncovered = sorted(before.hidden - after.hidden, key=derive.code_order(dr.data))
         if uncovered:
-            reasons.append((parts["hidden"], f"uncovers {_and(uncovered)}"))
+            reasons.append((parts["hidden"], f"uncovers {derive.and_list(uncovered)}"))
     if parts["apart"] > 0:
         category = dr.categories.get(dr.bins[code]["category"], {}).get("name")
         text = f"closer to the rest of {category}" if category else "closer to its category"
@@ -193,18 +187,20 @@ def _why(
     return [text for _, text in sorted(reasons, key=lambda r: -r[0])]
 
 
-def _and(codes: list[str]) -> str:
-    return codes[0] if len(codes) == 1 else ", ".join(codes[:-1]) + " and " + codes[-1]
-
-
-def main(argv: list[str]) -> int:
+def main(argv: list[str], drawer: str) -> int:
+    """`argv` is the command as typed (argv[0] names it in the help); `drawer` is the
+    file to read when --file isn't given."""
     ap = argparse.ArgumentParser(
-        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+        prog=argv[0], description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
-    ap.add_argument("--file", required=True, help="drawer.json to read")
+    ap.add_argument("--file", default=drawer, help="drawer.json to read (default: the app's)")
     ap.add_argument("--json", action="store_true")
     a = ap.parse_args(argv[1:])
-    data = model.load(a.file)
+    try:
+        data = model.load(a.file)
+    except model.LoadError as e:
+        print(e)
+        return 2
     try:
         total, moves = improve(data)
     except ValueError as e:

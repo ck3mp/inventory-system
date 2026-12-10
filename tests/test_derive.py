@@ -27,6 +27,7 @@ def test_a_stack_comes_off_top_first():
     data = tiny([("A1", 2, 2, 1, 1, 1, 1), ("A2", 2, 2, 1, 1, 1, 2), ("A3", 2, 2, 1, 1, 1, 3)])
     assert lift(data, "A1") == [["A3"], ["A2"]]
     assert derive.reach_text(lift(data, "A1")) == "Lift A3, then A2"
+    assert derive.lift_first(lift(data, "A1")) == "lift A3, then A2 first"
 
 
 def test_bins_side_by_side_on_top_come_off_in_one_round():

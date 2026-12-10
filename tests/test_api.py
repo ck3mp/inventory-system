@@ -357,18 +357,36 @@ def test_edit_a_bin_and_give_it_a_new_category(drawer):
 
 def test_move_a_bin_to_a_suggested_spot(drawer):
     c = client(drawer)
-    now = bin_(model.load(drawer), "X3")["placement"]
     spots = c.post("/api/suggest", json={"move": "X3", "all": True}).json()["spots"]
-    spot = next(
-        s["placement"]
-        for s in spots
-        if s["kind"] == "place"
-        and (s["placement"]["col"], s["placement"]["row"]) != (now["col"], now["row"])
-    )
+    spot = next(s["placement"] for s in spots if s["kind"] == "place")
     r = c.post("/api/bins/X3/move", json={"placement": spot}, headers={"If-Match": etag_of(c)})
     assert r.status_code == 200
     assert r.json()["bin"]["placement"] == {"drawer": "main", **spot}
     assert r.json()["summary"].startswith("moved X3 to ")
+
+
+def test_a_bin_that_moves_is_not_offered_the_spot_it_is_in(drawer):
+    c = client(drawer)
+    now = bin_(model.load(drawer), "X3")["placement"]  # on top of X2
+    assert (now["col"], now["row"], now["level"]) == (9, 7, 2)
+    spots = c.post("/api/suggest", json={"move": "X3", "all": True}).json()["spots"]
+    there = [s for s in spots if (s["placement"]["col"], s["placement"]["row"]) == (9, 7)]
+    # only the swap with X2, which is a real change
+    assert [(s["kind"], s["placement"]["level"], s["lifts"]) for s in there] == [
+        ("slide_under", 1, "X2")
+    ]
+
+
+def test_moving_a_bin_to_where_it_is_saves_nothing(drawer):
+    c = client(drawer)
+    etag = etag_of(c)
+    now = bin_(model.load(drawer), "X3")["placement"]
+    r = c.post("/api/bins/X3/move", json={"placement": now}, headers={"If-Match": etag})
+    assert r.status_code == 200
+    out = r.json()
+    assert (out["saved"], out["summary"], out["steps"]) == (False, "no change to X3", [])
+    assert r.headers["ETag"] == etag  # the drawer is as it was
+    assert drawer.read_bytes() == FIXTURE.read_bytes() and backups_of(drawer) == []
 
 
 def test_slide_a_bin_under_a_top_bin(tmp_path):

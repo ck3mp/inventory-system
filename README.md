@@ -239,6 +239,12 @@ or moving bin: on the floor, on top of a stack, or slid under a busier bin. Busy
 at the front and on top. `improve` gives the drawer a score and lists single moves that
 would lower it, biggest gain first. They only read the drawer; changes go through the app.
 
+Each reads the app's drawer file, or another one with `--file PATH`. `validate` exits 1
+when the drawer has errors or the file can't be read. `suggest` and `improve` exit 2,
+saying why, when they have nothing to go on: a file that can't be read or breaks the
+rules, a bin that doesn't exist or has others on top, or a size, usage or category the
+drawer doesn't have.
+
 ## API
 
 The app's JSON API is under `/api`; open `/api/docs` on a running app to try it. It is
