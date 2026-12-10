@@ -6,6 +6,16 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- End-to-end tests for the definition of done, in desktop Chrome and in WebKit as an
+  iPhone, against the real backend: adding the example bin from the suggestions, placing
+  by hand, the server refusing overlapping, floating and tipping placements and moves of
+  buried bins, applying an Improve move, restoring a backup, and Find, the map and a
+  bin's details on the phone. CI runs them before publishing an image.
+- The README says how to update on the NAS, stay on a release, go back to an earlier
+  version and check the app is healthy, with the Synology commands.
+
 ## [0.3.0] - 2026-12-10
 
 ### Added

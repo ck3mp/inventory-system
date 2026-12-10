@@ -22,8 +22,9 @@ a list of every bin to sort and filter. Bins can be edited, added and moved, wit
 best spots suggested on the map or a spot chosen by hand, and the app says what to do in
 the real drawer. Improve lists the moves that would make the layout better, and codes can
 be renumbered front to back. It says when the drawer file has a problem (and then changes
-nothing until it's fixed), and updates by itself when the drawer changes. Still to come:
-end-to-end tests and release 1.0. See [docs/SPEC.md](docs/SPEC.md) for the plan.
+nothing until it's fixed), and updates by itself when the drawer changes. End-to-end
+tests in desktop Chrome and in Safari's engine on an iPhone check all of this against
+the real backend. See [docs/SPEC.md](docs/SPEC.md) for the plan and what comes later.
 
 ## Quick start
 
@@ -59,8 +60,8 @@ INFO    main      listening on http://0.0.0.0:8000
 ```
 
 Open `http://<host>:8420` in a browser. On an iPhone, open it in Safari and choose
-Share › Add to Home Screen: it then opens full screen, like an app. Upgrade later with
-`docker compose pull && docker compose up -d`.
+Share › Add to Home Screen: it then opens full screen, like an app. To update later, see
+[Updating](#updating).
 
 ## Running it with Docker
 
@@ -101,6 +102,31 @@ runs as an unprivileged user, and has a `HEALTHCHECK` that asks the app's `/api/
 There are no logins yet: keep the app on your home network. HTTPS comes with a reverse
 proxy later.
 
+## Updating
+
+In the folder holding `docker-compose.yml`:
+
+```sh
+docker compose pull && docker compose up -d
+docker compose logs -f                      # the version, and the drawer file checked
+```
+
+An update replaces the container, not `data/`: the drawer, its backups and the logs stay
+as they are. The version is at the foot of the sidebar on desktop, and in
+`curl -s http://localhost:8420/api/health`.
+
+- **Which version.** `latest` is the newest build of `main`. To stay on releases, set
+  `image:` to a release, such as `ghcr.io/ck3mp/inventory-system:1.0` (the newest 1.0.x)
+  or `:1.0.0` (exactly that one); the releases are listed in
+  [CHANGELOG.md](CHANGELOG.md).
+- **Going back.** Set `image:` to the version you had and run
+  `docker compose up -d`. A release that changes the drawer file's structure says so in
+  the changelog; to go back past one of those, restore the last backup taken before the
+  update as well (see [Backups](#backups)).
+- **Is it healthy?** `docker ps` shows `(healthy)` once `/api/health` has answered, about
+  half a minute after the container starts. The log's first lines name the version and
+  say whether the drawer file was found and passed its checks.
+
 ## Synology NAS
 
 Notes from running the app under Container Manager on a Synology NAS. Nothing else in
@@ -137,6 +163,20 @@ this README is specific to Synology.
   Your account then owns everything in it, so both SMB from the Mac and the container can
   read and write. Other accounts can read at most. Only `data/` needs this; the rest of
   the deployment folder can keep the share's access list.
+- **Updating.** Over SSH, as root (`sudo -i`):
+
+  ```sh
+  cd /volume1/docker/inventory-system
+  docker compose pull && docker compose up -d
+  docker image prune -f                       # optional: drops untagged images, like the one replaced
+  ```
+
+  The new container runs as the same `user:`, so `data/` stays in Linux mode and
+  writable; there is nothing to redo after an update.
+- **Restoring a backup from the Mac.** With the share mounted, copy a file from
+  `/Volumes/docker/inventory-system/data/backups` over `data/drawer.json` in Finder and
+  reload the page. The app saves by writing a new file and renaming it over the old one,
+  so it can carry on saving whatever access list the copied file has.
 
 ## Configuration
 
@@ -267,7 +307,17 @@ uv run ruff check .
 uv run ruff format --check .
 uv run mypy
 cd frontend && npm run check                # lint, type check, tests and build
+cd frontend && npm run e2e                  # end-to-end tests (see below)
 ```
+
+The end-to-end tests ([frontend/e2e](frontend/e2e)) build the app, start the backend on
+port 8765 with a copy of the sample drawer in `frontend/e2e/.data`, and run in desktop
+Chrome and in WebKit (Safari's engine) as an iPhone. They cover the definition of done in
+the spec: adding a bin from the suggestions, placing by hand, the server refusing
+overlapping, floating and tipping placements and moves of buried bins (from a page
+tampered with to send them), applying an Improve move, restoring a backup, and Find, the
+map and a bin's details on the phone. Install the browsers once with
+`npx playwright install chromium webkit`.
 
 After changing the API, update the frontend's copy of its description and the types made
 from it, and commit both; pytest and `npm run check` fail until they match. The first
@@ -291,9 +341,9 @@ regenerate the JSON Schema (pytest fails until it matches), and the API files ab
 uv run python -m inventory.layout.document  # writes schema/drawer.schema.json
 ```
 
-CI runs the same checks on `main` and on version tags, on the Python version in
-`.python-version` and the Node version in `frontend/.nvmrc`, then builds and publishes
-the image. It doesn't run on pull requests, so run the checks before opening one.
+CI runs the same checks, the end-to-end tests included, on `main` and on version tags,
+on the Python version in `.python-version` and the Node version in `frontend/.nvmrc`,
+then builds and publishes the image. It doesn't run on pull requests, so run the checks before opening one.
 
 Tests use small hand-built drawers and the made-up sample drawer; nothing in the test
 suite reads a real `drawer.json`. Notable changes are recorded in

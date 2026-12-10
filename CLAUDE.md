@@ -1,8 +1,9 @@
 # CLAUDE.md
 
 Checks: `uv lock --check`, `uv run pytest -q`, `uv run ruff check .`,
-`uv run ruff format --check .`, `uv run mypy`, and `npm run check` in `frontend/` (lint,
-type check, tests and build).
+`uv run ruff format --check .`, `uv run mypy`, `npm run check` in `frontend/` (lint,
+type check, tests and build), and `npm run e2e` in `frontend/` (Playwright end to end;
+`npx playwright install chromium webkit` once).
 
 A standalone web app that keeps a stacked Gridfinity drawer well organised: where every
 bin should go, what to lift to reach it, and moves that would improve the layout. It is
@@ -52,6 +53,7 @@ uv run pytest
 
 uv run inventory serve --reload                            # backend on http://127.0.0.1:8000
 cd frontend && npm run dev                                 # frontend on :5173, proxies /api
+cd frontend && npm run e2e                                 # end-to-end tests, on a copy of the sample
 uv run inventory --env-file .env serve                     # settings from .env (see .env.example)
 docker compose -f docker-compose.dev.yml up -d --build     # the image, on http://localhost:8420
 uv run python -m inventory.api.openapi && (cd frontend && npm run api-types)   # after an API or rule change
@@ -105,6 +107,7 @@ inventory/api/              FastAPI app: store.py (the file in memory, backups),
 inventory/cli.py            the `inventory` command: serve, healthcheck, the layout tools
 inventory/config.py         settings from environment variables
 frontend/                   React, TypeScript and Vite; Node pinned in .nvmrc
+frontend/e2e/               Playwright tests for the definition of done (real backend, sample copy)
 frontend/codegen/           openapi-typescript, with its own TypeScript 5 (see the spec)
 schema/drawer.schema.json   JSON Schema for drawer.json, generated from layout/document.py
 tests/                      pytest; drawers.py builds tiny drawers; fixtures/sample-drawer.json is made-up
