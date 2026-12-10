@@ -1,8 +1,7 @@
 # inventory-system
 
 > Built with the assistance of [Claude](https://www.anthropic.com/claude), Anthropic's AI
-> model: the layout rules and the first print pack in Claude chats, and the web app in
-> Claude Code (Claude Opus 5.5).
+> model: the layout rules, and the web app in Claude Code (Claude Opus 5.5).
 
 Where everything is in a stacked Gridfinity drawer, and what to lift to get it.
 
@@ -48,11 +47,11 @@ docker compose up -d
 docker compose logs -f
 ```
 
-The log should show the file being found and checked:
+The log should show the version, and the file being found and checked:
 
 ```
 INFO    main      logging to /data/logs, one file per day, keeping 28 days
-INFO    main      inventory-system 0.1.0
+INFO    main      inventory-system X.Y.Z
 INFO    main      drawer file /data/drawer.json: ok, 36 bins, 0 errors, 1 warning
 INFO    main      backups in /data/backups, kept 365 days
 INFO    main      frontend: /app/static

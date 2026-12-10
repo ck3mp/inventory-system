@@ -6,6 +6,8 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-10
+
 ### Added
 
 - The app sends its pages, scripts, styles and the drawer's JSON gzipped. On the sample
@@ -324,7 +326,8 @@ All notable changes to this project are recorded here. The format follows
   the design and iPhone requirements, testing and the phase plan. `CLAUDE.md` and
   `README.md` were rewritten to match.
 
-[Unreleased]: https://github.com/ck3mp/inventory-system/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/ck3mp/inventory-system/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/ck3mp/inventory-system/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/ck3mp/inventory-system/compare/v0.3.0...v1.0.0
 [0.3.0]: https://github.com/ck3mp/inventory-system/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/ck3mp/inventory-system/compare/v0.2.0...v0.2.1
