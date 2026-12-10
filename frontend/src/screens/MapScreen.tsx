@@ -14,8 +14,8 @@ import BottomSheet from '../shell/BottomSheet'
 import { Card, Screen, Skeleton } from './Screen'
 import s from './MapScreen.module.css'
 
-// The drawer map (F1) and the level view (F2): /map is the top view, /levels/2 is level
-// 2. Choosing a bin puts it in the address (?bin=W2) and shows its details (F3) beside
+// The drawer map (F1) and the level view (F2): /map is the drawer from above (what you
+// see looking down, at every level), /levels/2 is level 2 on its own. Choosing a bin puts it in the address (?bin=W2) and shows its details (F3) beside
 // the map on desktop, or in a bottom sheet on the iPhone.
 
 /** "11 start here, 20 pass through". */
@@ -26,7 +26,7 @@ function levelCounts(model: DrawerModel, level: number): string {
   return `${start} ${start === 1 ? 'starts' : 'start'} here, ${pass} ${pass === 1 ? 'passes' : 'pass'} through`
 }
 
-/** Links to the top view and each level, keeping the chosen bin. */
+/** Links to the view from above and each level, keeping the chosen bin. */
 function ViewSwitch({
   model,
   level,
@@ -40,7 +40,7 @@ function ViewSwitch({
 }) {
   const search = selected ? `?bin=${selected}` : ''
   const views = [
-    { to: '/map', label: compact ? 'Top' : 'Top view', name: 'Top view', current: level === null },
+    { to: '/map', label: compact ? 'Above' : 'From above', name: 'From above', current: level === null },
     ...Array.from({ length: model.levels }, (_, i) => ({
       to: `/levels/${i + 1}`,
       label: compact ? String(i + 1) : `Level ${i + 1}`,
@@ -78,10 +78,20 @@ function Legend({ level }: { level: number | null }) {
         Lift first
       </li>
       {level === null ? (
-        <li>
-          <span className={s.swatch} data-swatch="free" />
-          Free floor
-        </li>
+        <>
+          <li>
+            <span className={s.swatch} data-swatch="free" />
+            Free floor
+          </li>
+          <li>
+            <span className={s.swatch} data-swatch="depth" />
+            Darker is deeper
+          </li>
+          <li>
+            <span className={s.levelKey}>L1</span>
+            The level it sits on
+          </li>
+        </>
       ) : (
         <li>
           <span className={s.swatch} data-swatch="pass" />
@@ -183,8 +193,11 @@ export default function MapScreen({ levels = false }: { levels?: boolean }) {
     )
   }
 
-  const title = level === null ? 'Top view' : `Level ${level} of ${model.levels}`
-  const about = level === null ? 'What you see when you open the drawer' : levelCounts(model, level)
+  const title = level === null ? 'From above' : `Level ${level} of ${model.levels}`
+  const about =
+    level === null
+      ? 'What you see looking down: each square shows the highest bin there, at whatever level'
+      : levelCounts(model, level)
   const map = (
     <DrawerMap
       model={model}

@@ -110,6 +110,18 @@
   }
 }
 
+/* From above: deeper is darker (see --depth-* in tokens.css). --depth is 0 at the top level
+   and 1 on the floor. */
+.tile[data-kind='top'],
+.tile[data-kind='part'] {
+  background: color-mix(
+    in oklab,
+    var(--cat-bg),
+    var(--depth-shade) calc(var(--depth, 0) * var(--depth-shade-max))
+  );
+  color: color-mix(in oklab, var(--cat-fg), var(--depth-ink) calc(var(--depth, 0) * var(--depth-ink-max)));
+}
+
 .tile:focus-visible {
   z-index: 4;
   outline: 3px solid var(--focus);
@@ -154,10 +166,27 @@
   padding: 6px 7px;
 }
 
+.head {
+  display: flex;
+  flex-wrap: wrap; /* in a narrow tile the level goes under the code rather than being cut */
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 4px;
+}
+
 .code {
   font-size: var(--text-sm);
   font-weight: 700;
   line-height: 1.1;
+}
+
+/* The level a bin sits on, e.g. "L1". */
+.level {
+  font-size: 0.625rem;
+  font-weight: 600;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .name {
@@ -204,7 +233,8 @@
 
 @container (max-height: 38px) {
   .name,
-  .note {
+  .note,
+  .level {
     display: none;
   }
 }
@@ -221,7 +251,8 @@
     font-size: 0.625rem;
   }
 
-  .note {
+  .note,
+  .level {
     display: none;
   }
 }

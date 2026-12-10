@@ -253,8 +253,12 @@ JavaScript bundle under about 200 KB gzipped.
 ## Features: MVP
 
 ### F1. Drawer map (home screen on desktop)
-- Top view of the drawer: category colours, bold codes, names, and an "under:" list per
-  bin.
+- The drawer from above: what you see looking down, with each square showing the highest
+  bin there, at whatever level. Category colours, bold codes, names, and an "under:" list
+  per bin.
+- It isn't one level, so it shows depth: bins are shaded darker the deeper they are, and
+  each shows the level it sits on ("L1"). Otherwise a bin at the bottom of a deep gap
+  looks as if it floats at the top.
 - Column numbers along the bottom, row numbers up the side, and a "Front of drawer"
   marker at the bottom.
 - Free floor squares are drawn dashed. A partly visible bin shows its visible part.
