@@ -1,8 +1,8 @@
 // Small pieces of wording shared by the screens.
 
-/** "1 bin", "3 bins". */
-export function plural(n: number, word: string): string {
-  return `${n} ${word}${n === 1 ? '' : 's'}`
+/** "1 bin", "3 bins"; "1 match", "3 matches" with the plural given. */
+export function plural(n: number, word: string, many = `${word}s`): string {
+  return `${n} ${n === 1 ? word : many}`
 }
 
 /** A whole percentage, 0 when there is nothing to divide by. */

@@ -1,109 +1,259 @@
-import type { DrawerView } from '../api'
-import { categoryProps } from '../categories'
-import { useDrawer, useDrawerView } from '../drawer'
-import { gridSize, percent, plural } from '../format'
+import { useCallback, useMemo, type ReactNode } from 'react'
+import { Link, useParams } from 'react-router'
+import BinBadge from '../bins/BinBadge'
+import BinDetail from '../bins/BinDetail'
+import { useDrawer } from '../drawer'
+import { gridSize, plural } from '../format'
+import Icon from '../Icon'
+import DrawerMap from '../map/DrawerMap'
 import { useIsPhone } from '../media'
-import { Card, ComingSoon, Screen, Skeleton } from './Screen'
+import { isPlaced, useDrawerModel, type DrawerModel } from '../model'
+import { useBinSearch, useSearchQuery } from '../search'
+import { focusTile, useEscape, useSelectedBin } from '../selection'
+import BottomSheet from '../shell/BottomSheet'
+import { Card, Screen, Skeleton } from './Screen'
 import s from './MapScreen.module.css'
 
-// The Map screen. Until the map itself is built (F1 and F2), it shows the drawer's
-// numbers and its categories in their colours.
+// The drawer map (F1) and the level view (F2): /map is the top view, /levels/2 is level
+// 2. Choosing a bin puts it in the address (?bin=W2) and shows its details (F3) beside
+// the map on desktop, or in a bottom sheet on the iPhone.
 
-type Summary = NonNullable<DrawerView['summary']>
+/** "11 start here, 20 pass through". */
+function levelCounts(model: DrawerModel, level: number): string {
+  const view = model.levelViews.find((v) => v.level === level)
+  const start = view?.start.length ?? 0
+  const pass = view?.pass.length ?? 0
+  return `${start} ${start === 1 ? 'starts' : 'start'} here, ${pass} ${pass === 1 ? 'passes' : 'pass'} through`
+}
 
-function Stat({ label, value }: { label: string; value: number }) {
+/** Links to the top view and each level, keeping the chosen bin. */
+function ViewSwitch({
+  model,
+  level,
+  selected,
+  compact,
+}: {
+  model: DrawerModel
+  level: number | null
+  selected: string | null
+  compact: boolean
+}) {
+  const search = selected ? `?bin=${selected}` : ''
+  const views = [
+    { to: '/map', label: compact ? 'Top' : 'Top view', name: 'Top view', current: level === null },
+    ...Array.from({ length: model.levels }, (_, i) => ({
+      to: `/levels/${i + 1}`,
+      label: compact ? String(i + 1) : `Level ${i + 1}`,
+      name: `Level ${i + 1}`,
+      current: level === i + 1,
+    })),
+  ]
   return (
-    <div className={s.stat}>
-      <dt>{label}</dt>
-      <dd>{value}</dd>
+    <nav className={s.switch} data-compact={compact} aria-label="Views">
+      {views.map((view) => (
+        <Link
+          key={view.to}
+          to={{ pathname: view.to, search }}
+          className={s.view}
+          aria-label={view.label === view.name ? undefined : view.name}
+          aria-current={view.current ? 'page' : undefined}
+          viewTransition
+        >
+          {view.label}
+        </Link>
+      ))}
+    </nav>
+  )
+}
+
+function Legend({ level }: { level: number | null }) {
+  return (
+    <ul className={s.legend} aria-label="Key">
+      <li>
+        <span className={s.swatch} data-swatch="selected" />
+        Selected
+      </li>
+      <li>
+        <span className={s.swatch} data-swatch="lift" />
+        Lift first
+      </li>
+      {level === null ? (
+        <li>
+          <span className={s.swatch} data-swatch="free" />
+          Free floor
+        </li>
+      ) : (
+        <li>
+          <span className={s.swatch} data-swatch="pass" />
+          From a lower level
+        </li>
+      )}
+    </ul>
+  )
+}
+
+/** Bins with no home aren't on the map, so they're listed under it. */
+function Homeless({ model, selected }: { model: DrawerModel; selected: string | null }) {
+  const unplaced = model.bins.filter((info) => !isPlaced(info))
+  if (unplaced.length === 0) return null
+  return (
+    <div className={s.homeless}>
+      <h2 className={s.homelessTitle}>No home yet</h2>
+      <ul className={s.chips}>
+        {unplaced.map((info) => (
+          <li key={info.code}>
+            <Link
+              to={{ search: `?bin=${info.code}` }}
+              replace
+              className={s.chip}
+              aria-current={info.code === selected ? 'true' : undefined}
+            >
+              <BinBadge info={info} />
+              {info.bin.short_name || info.bin.name}
+            </Link>
+          </li>
+        ))}
+      </ul>
     </div>
   )
 }
 
-function Totals({ view, summary }: { view: DrawerView; summary: Summary }) {
-  const counts = view.derived?.counts
-  const used = percent(summary.volume_used, summary.volume_total)
-  return (
-    <Card title="The drawer">
-      <dl className={s.stats}>
-        <Stat label="Bins" value={summary.bins} />
-        {counts && <Stat label="On top" value={counts.on_top} />}
-        {counts && <Stat label="Buried" value={counts.buried} />}
-        <Stat label="No home" value={summary.unplaced} />
-        <Stat label="Free squares" value={summary.free_cells} />
-      </dl>
-      <div className={s.meter}>
-        <p className={s.meterLabel}>
-          <span>Space used</span>
-          <b>{used}%</b>
-        </p>
-        <span className={s.track} aria-hidden="true">
-          <span className={s.fill} style={{ width: `${used}%` }} />
-        </span>
-      </div>
-    </Card>
+function Loading({ phone }: { phone: boolean }) {
+  const map = (
+    <span className={s.loading} aria-busy="true" aria-label="Loading the drawer">
+      <Skeleton width="40%" height={20} />
+      <Skeleton height={phone ? 180 : 360} radius={16} />
+    </span>
+  )
+  return phone ? (
+    <Screen title="Map">{map}</Screen>
+  ) : (
+    <div className={s.layout}>
+      <Card>{map}</Card>
+    </div>
   )
 }
 
-function Categories({ view }: { view: DrawerView }) {
-  const binsIn = new Map<string, number>()
-  for (const bin of view.document.bins ?? []) binsIn.set(bin.category, (binsIn.get(bin.category) ?? 0) + 1)
+function Unavailable({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <Card title="Categories">
-      <ul className={s.categories}>
-        {(view.document.categories ?? []).map((category) => (
-          <li key={category.id} className={s.category}>
-            <span className={s.badge} {...categoryProps(category)}>
-              {category.id}
-            </span>
-            <span className={s.name}>{category.name}</span>
-            <span className={s.count}>{plural(binsIn.get(category.id) ?? 0, 'bin')}</span>
-          </li>
-        ))}
-      </ul>
-    </Card>
+    <Screen title="Map">
+      <Card title={title}>
+        <p className={s.muted}>{children}</p>
+      </Card>
+    </Screen>
   )
 }
 
-function Loading() {
-  return (
-    <Card>
-      <span className={s.column} aria-busy="true" aria-label="Loading the drawer">
-        <Skeleton width="40%" height={18} />
-        <Skeleton height={56} radius={12} />
-        <Skeleton width="70%" />
-      </span>
-    </Card>
-  )
-}
-
-export default function MapScreen() {
+export default function MapScreen({ levels = false }: { levels?: boolean }) {
   const phone = useIsPhone()
   const { isPending } = useDrawer()
-  const view = useDrawerView()
-  const drawer = view?.derived?.drawer ?? view?.document.drawers?.[0]
-  const summary = view?.summary
-  // On desktop the sidebar already names the drawer.
-  const subtitle = phone && drawer && summary ? `${drawer.name} · ${gridSize(summary.grid)}` : undefined
+  const model = useDrawerModel()
+  const { level: raw } = useParams()
+  const [selected, select] = useSelectedBin()
+  const { query } = useSearchQuery()
+  const search = useBinSearch(model)
+  const matches = useMemo(
+    () => (!phone && query.trim() ? new Set(search(query).map((info) => info.code)) : null),
+    [phone, query, search],
+  )
+
+  const info = selected ? model?.byCode.get(selected) : undefined
+  const close = useCallback(() => {
+    select(null)
+    if (selected) focusTile(selected)
+  }, [select, selected])
+  useEscape(close, Boolean(info) && !phone) // the sheet handles its own
+  const pick = (code: string) => select(code === selected ? null : code)
+
+  if (!model) {
+    if (isPending) return <Loading phone={phone} />
+    return (
+      <Unavailable title="The map can't be drawn">
+        The drawer appears here once its file can be read.
+      </Unavailable>
+    )
+  }
+
+  const level = levels ? Number(raw ?? 1) : null
+  if (level !== null && !(Number.isInteger(level) && level >= 1 && level <= model.levels)) {
+    return (
+      <Unavailable title={`There's no level ${raw}`}>
+        This drawer has {plural(model.levels, 'level')}. <Link to="/levels/1">Go to level 1</Link>
+      </Unavailable>
+    )
+  }
+
+  const title = level === null ? 'Top view' : `Level ${level} of ${model.levels}`
+  const about = level === null ? 'What you see when you open the drawer' : levelCounts(model, level)
+  const map = (
+    <DrawerMap
+      model={model}
+      level={level}
+      selected={info?.code}
+      matches={matches}
+      zoomable={phone}
+      axes={!phone}
+      onPick={pick}
+    />
+  )
+
+  if (phone) {
+    return (
+      // No large title: the map needs the room, above the sheet.
+      <Screen title="Map" subtitle={`${title} · ${gridSize(model)}`} compact>
+        <div className={s.phoneMap} data-sheet={Boolean(info)}>
+          <ViewSwitch model={model} level={level} selected={selected} compact />
+          {map}
+        </div>
+        {info ? (
+          <BottomSheet label={`${info.code} ${info.bin.name}`} onClose={close}>
+            <BinDetail info={info} model={model} onClose={close} />
+          </BottomSheet>
+        ) : (
+          <Card>
+            <p className={s.hint}>
+              {level === null ? "Tap a bin to see what's in it and how to reach it." : `${about}.`} Pinch to
+              zoom.
+            </p>
+            <Legend level={level} />
+            <Homeless model={model} selected={selected} />
+          </Card>
+        )}
+      </Screen>
+    )
+  }
 
   return (
-    <Screen title="Map" subtitle={subtitle}>
-      <div className={s.cards}>
-        <div className={s.column}>
-          {isPending && <Loading />}
-          {view && summary && <Totals view={view} summary={summary} />}
-          {!isPending && !summary && (
-            <Card title="Nothing to show yet">
-              <p className={s.muted}>The drawer appears here once its file can be read.</p>
-            </Card>
-          )}
-          <ComingSoon icon="map" title="The drawer map">
-            Every bin where it sits, seen from above or level by level, with what's under it and
-            what to lift first.
-          </ComingSoon>
-        </div>
-        {view && summary && <Categories view={view} />}
-      </div>
-    </Screen>
+    <div className={s.layout}>
+      <section className={s.mapCard} aria-labelledby="map-title">
+        <header className={s.mapHead}>
+          <div>
+            <h1 id="map-title" className={s.title}>
+              {title}
+            </h1>
+            <p className={s.about}>{about}</p>
+          </div>
+          <ViewSwitch model={model} level={level} selected={selected} compact={false} />
+        </header>
+        {map}
+        <footer className={s.mapFoot}>
+          <Legend level={level} />
+          <Homeless model={model} selected={selected} />
+        </footer>
+      </section>
+      <aside className={s.aside} aria-label="Bin details">
+        {info ? (
+          <BinDetail info={info} model={model} onClose={close} />
+        ) : (
+          <div className={s.empty}>
+            <span className={s.emptyIcon}>
+              <Icon name="map" size={22} />
+            </span>
+            <h2 className={s.emptyTitle}>Pick a bin on the map</h2>
+            <p className={s.muted}>Its contents, where it sits and what to lift first appear here.</p>
+          </div>
+        )}
+      </aside>
+    </div>
   )
 }

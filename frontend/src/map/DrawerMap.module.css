@@ -1,0 +1,294 @@
+/* The drawer map. Tiles are grid items placed by column and row; container queries show
+   less text in small tiles, so the same map works from a phone to a wide screen. */
+
+.map {
+  --tile-radius: 10px;
+  --gap: 4px;
+  --pad: 8px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: 6px;
+}
+
+.map[data-axes='true'] {
+  grid-template-columns: 22px minmax(0, 1fr);
+  column-gap: var(--space-2);
+}
+
+.map[data-compact='true'] {
+  --tile-radius: 6px;
+  --gap: 3px;
+  --pad: 6px;
+}
+
+.rowNumbers,
+.colNumbers {
+  display: grid;
+  gap: var(--gap);
+  font-size: 0.6875rem;
+  color: var(--sub);
+  font-variant-numeric: tabular-nums;
+}
+
+.rowNumbers {
+  padding: var(--pad) 0;
+}
+
+.rowNumbers span {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.colNumbers {
+  padding: 0 var(--pad);
+  text-align: center;
+}
+
+.frame {
+  position: relative;
+  min-width: 0;
+}
+
+.viewport {
+  overflow: hidden;
+  border-radius: 16px;
+  background: var(--floor);
+}
+
+.viewport[data-zoomable='true'] {
+  overflow: auto;
+  border-radius: 14px;
+  /* One finger pans the map; two fingers zoom it (zoom.ts), not the page. */
+  touch-action: pan-x pan-y;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+
+.viewport[data-zoomable='true']::-webkit-scrollbar {
+  display: none;
+}
+
+.grid {
+  position: relative;
+  display: grid;
+  gap: var(--gap);
+  padding: var(--pad);
+}
+
+.free {
+  border-radius: var(--tile-radius);
+  border: 1.5px dashed var(--dash);
+}
+
+/* ---- bins ---- */
+
+.tile {
+  container-type: size;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  padding: 0;
+  border: 0;
+  border-radius: var(--tile-radius);
+  overflow: hidden;
+  background: var(--cat-bg);
+  color: var(--cat-fg);
+  box-shadow: inset 0 0 0 1px var(--cat-edge);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    opacity var(--quick) var(--ease),
+    box-shadow var(--quick) var(--ease),
+    transform var(--quick) var(--ease);
+}
+
+@media (hover: hover) {
+  .tile:hover {
+    transform: translateY(-1px);
+  }
+}
+
+.tile:focus-visible {
+  z-index: 4;
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* A taller bin coming up from a lower level: hatched, with a dashed outline. */
+.tile[data-kind='pass'] {
+  background: repeating-linear-gradient(135deg, var(--cat-bg) 0 7px, transparent 7px 12px);
+  box-shadow: none;
+  border: 1.5px dashed var(--cat-edge);
+}
+
+.tile[data-state='selected'] {
+  z-index: 3;
+  box-shadow:
+    0 0 0 3px var(--accent),
+    0 8px 20px var(--accent-soft);
+}
+
+/* What to lift first: amber stripes and an amber ring. */
+.tile[data-state='lift'] {
+  z-index: 2;
+  background: repeating-linear-gradient(
+    45deg,
+    var(--cat-bg) 0 6px,
+    color-mix(in oklab, var(--lift) 30%, var(--cat-bg)) 6px 12px
+  );
+  box-shadow: 0 0 0 2px var(--lift);
+}
+
+.tile[data-state='faded'] {
+  opacity: 0.38;
+}
+
+.inner {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 7px;
+}
+
+.code {
+  font-size: var(--text-sm);
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.name {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: 0.71875rem;
+  line-height: 1.25;
+}
+
+.note {
+  margin-top: auto;
+  font-size: 0.65625rem;
+  line-height: 1.2;
+  opacity: 0.85;
+}
+
+@container (max-width: 72px) {
+  .name {
+    display: none;
+  }
+}
+
+/* Heights: the code takes 14 px, each line of the name 14.4 px, the padding 12 px and the
+   "under:" note 15 px, so the name gets as many lines as fit and never shows half of one. */
+@container (max-width: 72px) or (max-height: 87px) {
+  .tile[data-kind='top'] .note {
+    display: none;
+  }
+}
+
+@container (max-height: 71px) {
+  .name {
+    -webkit-line-clamp: 2;
+  }
+}
+
+@container (max-height: 57px) {
+  .name {
+    -webkit-line-clamp: 1;
+  }
+}
+
+@container (max-height: 38px) {
+  .name,
+  .note {
+    display: none;
+  }
+}
+
+/* Tiny tiles (the phone's whole-drawer view): the code alone, centred. */
+@container (max-width: 44px) or (max-height: 30px) {
+  .inner {
+    padding: 0;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .code {
+    font-size: 0.625rem;
+  }
+
+  .note {
+    display: none;
+  }
+}
+
+/* ---- the chosen bin when it can't be seen ---- */
+
+.ghost {
+  container-type: size;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--tile-radius);
+  border: 2px dashed var(--accent);
+  background: var(--accent-soft);
+  pointer-events: none;
+}
+
+/* A pill in the middle, so it doesn't sit on the label of the bin on top. */
+.ghostText {
+  max-width: calc(100% - 8px);
+  padding: 3px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--accent-fill);
+  color: var(--on-accent);
+  box-shadow: var(--shadow);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+}
+
+@container (max-width: 72px) {
+  .ghostText {
+    display: none;
+  }
+}
+
+.fit {
+  position: absolute;
+  top: var(--space-2);
+  right: var(--space-2);
+  width: var(--touch);
+  height: var(--touch);
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: var(--bar);
+  color: var(--text);
+  box-shadow: var(--shadow);
+  backdrop-filter: blur(12px);
+}
+
+.front {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--sub);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.front span {
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+}

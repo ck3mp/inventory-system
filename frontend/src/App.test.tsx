@@ -1,143 +1,17 @@
-import { QueryClient } from '@tanstack/react-query'
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
-import { createMemoryRouter } from 'react-router'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import App from './App'
-import type { Bin, Derived, Document, DrawerView, Health } from './api'
-import { routes } from './routes'
+import { act, fireEvent, screen, within } from '@testing-library/react'
+import { describe, expect, it, vi } from 'vitest'
+import { current, drawerFetches, FakeEventSource, HEALTH, layout, open, SAMPLE, serve, setUp, view } from './test/helpers'
 
-const GRID = { cols: 12, rows: 8, levels: 4 }
+// The frame around the screens: layouts, the drawer's status and live updates. Each
+// screen has its own tests next to it.
 
-const SUMMARY = {
-  bins: 3,
-  placed: 2,
-  unplaced: 1,
-  volume_used: 201,
-  volume_total: 384,
-  free_cells: 2,
-  grid: GRID,
-}
+setUp()
 
-const HEALTH: Health = {
-  status: 'ok',
-  version: '9.9.9',
-  drawer: {
-    path: '/data/drawer.json',
-    state: 'ok',
-    detail: null,
-    errors: 0,
-    warnings: 1,
-    summary: SUMMARY,
-    read_at: '2026-12-09T12:00:00+00:00',
-  },
-}
-
-function bin(code: string, category: string): Bin {
-  return { code, name: `Bin ${code}`, category, size: { width: 1, depth: 1, height: 1 }, placement: null }
-}
-
-const DOCUMENT: Document = {
-  schema_version: 1,
-  drawers: [{ id: 'main', name: 'Sample drawer', grid: GRID }],
-  categories: [
-    { id: 'W', name: 'Wires & cable', fill: '#ffd9b3', ink: '#b45309' },
-    { id: 'B', name: 'Batteries', fill: '#cfe2ff' },
-  ],
-  usage_tiers: [{ tier: 1, name: 'Most used', weight: 4 }],
-  bins: [bin('W1', 'W'), bin('W2', 'W'), bin('B1', 'B')],
-}
-
-const DERIVED = {
-  drawer: { id: 'main', name: 'Sample drawer', ...GRID },
-  bins: {},
-  levels: [],
-  free_cells: [],
-  volume: { used: 201, total: 384 },
-  counts: { bins: 3, placed: 2, unplaced: 1, on_top: 2, buried: 0 },
-} as Derived
-
-function view(over: Partial<DrawerView> = {}): DrawerView {
-  return {
-    etag: 'a',
-    state: 'ok',
-    detail: null,
-    read_at: '2026-12-09T12:00:00+00:00',
-    issues: [{ level: 'warning', code: 'B1', message: 'B1 has no home yet' }],
-    summary: SUMMARY,
-    document: DOCUMENT,
-    derived: DERIVED,
-    ...over,
-  }
-}
+const mapShown = () => screen.findByRole('group', { name: 'Top view of the drawer' })
 
 function error(message: string) {
   return { level: 'error' as const, code: 'B1', message }
 }
-
-// Answers /api/drawer with `drawer` and /api/health with HEALTH.
-function serve(drawer: unknown, status = 200) {
-  const fetch = vi.fn(async (url: string) =>
-    url === '/api/health'
-      ? new Response(JSON.stringify(HEALTH), { status: status === 502 ? 502 : 200 })
-      : new Response(JSON.stringify(drawer), { status }),
-  )
-  vi.stubGlobal('fetch', fetch)
-  return fetch
-}
-
-function drawerFetches(fetch: ReturnType<typeof serve>) {
-  return fetch.mock.calls.filter(([url]) => url === '/api/drawer').length
-}
-
-// jsdom has no matchMedia; this one says whether the screen is a phone's.
-function layout(phone: boolean) {
-  vi.stubGlobal('matchMedia', (query: string) => ({
-    matches: phone,
-    media: query,
-    addEventListener() {},
-    removeEventListener() {},
-  }))
-}
-
-// jsdom has no EventSource; this one lets a test send events.
-class FakeEventSource {
-  static last: FakeEventSource | null = null
-  listeners: Record<string, ((e: MessageEvent<string>) => void)[]> = {}
-  closed = false
-  url: string
-  constructor(url: string) {
-    this.url = url
-    FakeEventSource.last = this
-  }
-  addEventListener(type: string, listener: (e: MessageEvent<string>) => void) {
-    ;(this.listeners[type] ??= []).push(listener)
-  }
-  send(type: string, data: unknown) {
-    const event = new MessageEvent(type, { data: JSON.stringify(data) })
-    for (const listener of this.listeners[type] ?? []) listener(event)
-  }
-  close() {
-    this.closed = true
-  }
-}
-
-function open(path = '/') {
-  const router = createMemoryRouter(routes, { initialEntries: [path] })
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  const rendered = render(<App router={router} client={client} />)
-  return { router, ...rendered }
-}
-
-function current(name: string) {
-  return screen.getByRole('link', { name }).getAttribute('aria-current')
-}
-
-beforeEach(() => layout(false))
-
-afterEach(() => {
-  cleanup()
-  vi.unstubAllGlobals()
-})
 
 describe('layout', () => {
   it('opens on the map on desktop, with the sidebar and the drawer in the top bar', async () => {
@@ -147,7 +21,7 @@ describe('layout', () => {
     expect(await within(nav).findByText('Sample drawer')).toBeTruthy()
     expect(within(nav).getByText('12 × 8 × 4')).toBeTruthy()
     expect(router.state.location.pathname).toBe('/map')
-    expect(screen.getByRole('heading', { level: 1, name: 'Map' })).toBeTruthy()
+    expect(screen.getByRole('heading', { level: 1, name: 'Top view' })).toBeTruthy()
     expect(within(nav).getAllByRole('link').map((a) => a.textContent)).toEqual([
       'Map',
       'Levels',
@@ -158,7 +32,7 @@ describe('layout', () => {
     expect(current('Map')).toBe('page')
     expect(current('Bins')).toBeNull()
     expect(screen.getByText(/of the space used/).closest('p')!.textContent).toBe(
-      '3 bins2 on top0 buried52% of the space used',
+      '36 bins22 on top13 buried52% of the space used',
     )
     expect(await within(nav).findByText('Version 9.9.9')).toBeTruthy()
   })
@@ -178,21 +52,22 @@ describe('layout', () => {
     ])
     expect(current('Find')).toBe('page')
     expect(screen.queryByText(/of the space used/)).toBeNull() // no top bar
-    expect(await screen.findByText('Sample drawer · 3 bins')).toBeTruthy()
+    expect(await screen.findByText('Sample drawer · 36 bins')).toBeTruthy()
   })
 
   it('counts the levels as part of the Map tab on the iPhone', async () => {
     layout(true)
     serve(view())
     open('/levels/2')
-    expect(await screen.findByRole('heading', { level: 1, name: 'Levels' })).toBeTruthy()
+    expect(await screen.findByText('Level 2 of 4 · 12 × 8 × 4')).toBeTruthy()
+    expect(screen.getByRole('heading', { level: 1, name: 'Map' })).toBeTruthy()
     expect(current('Map')).toBe('page')
   })
 
   it('moves between screens from the sidebar', async () => {
     const fetch = serve(view())
     open('/map')
-    await screen.findByText('Wires & cable')
+    await mapShown()
     fireEvent.click(screen.getByRole('link', { name: 'Bins' }))
     expect(await screen.findByRole('heading', { level: 1, name: 'Bins' })).toBeTruthy()
     expect(current('Bins')).toBe('page')
@@ -209,30 +84,6 @@ describe('layout', () => {
   })
 })
 
-describe('map overview', () => {
-  it('shows the drawer in numbers and its categories in their colours', async () => {
-    serve(view())
-    open('/map')
-    expect(await screen.findByText('Wires & cable')).toBeTruthy()
-    const main = within(screen.getByRole('main'))
-    expect(main.getByText('52%')).toBeTruthy()
-    expect(main.getByText('2 bins')).toBeTruthy()
-    expect(main.getByText('1 bin')).toBeTruthy()
-    const badge = main.getByText('W')
-    expect(badge.getAttribute('data-cat')).toBe('W')
-    expect(badge.style.getPropertyValue('--cat-fill')).toBe('#ffd9b3')
-    expect(badge.style.getPropertyValue('--cat-ink')).toBe('#b45309')
-    // a category without an ink colour gets one from its fill (tokens.css)
-    expect(screen.getByText('B').style.getPropertyValue('--cat-ink')).toBe('')
-  })
-
-  it('shows placeholders while the drawer loads', () => {
-    vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})))
-    open('/map')
-    expect(screen.getByLabelText('Loading the drawer').getAttribute('aria-busy')).toBe('true')
-  })
-})
-
 describe('drawer status', () => {
   it('explains a missing drawer file', async () => {
     const detail = 'No drawer file at /data/drawer.json'
@@ -241,7 +92,7 @@ describe('drawer status', () => {
     open('/map')
     expect(await screen.findByText('No drawer file yet')).toBeTruthy()
     expect(screen.getByText(detail)).toBeTruthy()
-    expect(screen.getByText('Nothing to show yet')).toBeTruthy()
+    expect(screen.getByText("The map can't be drawn")).toBeTruthy()
   })
 
   it('says when the drawer is read-only because of errors', async () => {
@@ -254,7 +105,7 @@ describe('drawer status', () => {
   it('says nothing when all is well', async () => {
     serve(view())
     open('/map')
-    await screen.findByText('Wires & cable')
+    await mapShown()
     expect(screen.queryByRole('alert')).toBeNull()
     expect(screen.queryByText(/Drawer file/)).toBeNull()
   })
@@ -274,13 +125,14 @@ describe('keeping up to date', () => {
     const fetch = serve(view())
     vi.stubGlobal('EventSource', FakeEventSource)
     const { unmount } = open('/map')
-    await screen.findByText('Wires & cable')
+    await mapShown()
     const events = FakeEventSource.last!
     expect(events.url).toBe('/api/events')
     events.send('ready', { etag: 'a', state: 'ok' })
     expect(drawerFetches(fetch)).toBe(1) // the first ready is just the connection opening
 
-    serve(view({ etag: 'b', document: { ...DOCUMENT, bins: [...DOCUMENT.bins, bin('W3', 'W')] } }))
+    const derived = SAMPLE.derived!
+    serve(view({ etag: 'b', derived: { ...derived, counts: { ...derived.counts, bins: 37 } } }))
     act(() => {
       events.send('changed', {
         etag: 'b',
@@ -290,7 +142,7 @@ describe('keeping up to date', () => {
         at: '2026-12-09T12:00:00+00:00',
       })
     })
-    expect(await screen.findByText('3 bins')).toBeTruthy()
+    expect(await screen.findByText('37')).toBeTruthy()
     expect(screen.getByText('Added W3 Bin W3 at cols 9–10, rows 1–2, level 2')).toBeTruthy()
 
     fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }))
@@ -308,9 +160,9 @@ describe('keeping up to date', () => {
     const fetch = serve(view())
     vi.stubGlobal('EventSource', FakeEventSource)
     open('/map')
-    await screen.findByText('Wires & cable')
+    await mapShown()
     act(() => {
-      FakeEventSource.last!.send('changed', { etag: 'a', state: 'ok', source: 'app', summary: 'moved W1', at: '' })
+      FakeEventSource.last!.send('changed', { etag: SAMPLE.etag, state: 'ok', source: 'app', summary: 'moved W1', at: '' })
     })
     expect(drawerFetches(fetch)).toBe(1)
     expect(screen.queryByText('Moved W1')).toBeNull()
@@ -320,7 +172,7 @@ describe('keeping up to date', () => {
     const fetch = serve(view())
     vi.stubGlobal('EventSource', FakeEventSource)
     open('/map')
-    await screen.findByText('Wires & cable')
+    await mapShown()
     const events = FakeEventSource.last!
     events.send('ready', { etag: 'a', state: 'ok' })
     act(() => events.send('ready', { etag: 'a', state: 'ok' }))
@@ -330,7 +182,7 @@ describe('keeping up to date', () => {
   it('refetches when the app comes back to the foreground', async () => {
     const fetch = serve(view())
     open('/map')
-    await screen.findByText('Wires & cable')
+    await mapShown()
     act(() => {
       window.dispatchEvent(new Event('visibilitychange'))
     })

@@ -53,7 +53,7 @@ uv run inventory serve --reload                            # backend on http://1
 cd frontend && npm run dev                                 # frontend on :5173, proxies /api
 uv run inventory --env-file .env serve                     # settings from .env (see .env.example)
 docker compose -f docker-compose.dev.yml up -d --build     # the image, on http://localhost:8420
-uv run python -m inventory.api.openapi && (cd frontend && npm run api-types)   # after an API change
+uv run python -m inventory.api.openapi && (cd frontend && npm run api-types)   # after an API or rule change
 uv run python -m inventory.layout.document                 # after changing document.py
 ```
 Add `DRAWER_FILE=tests/fixtures/sample-drawer.json` to try them on the sample drawer. The
@@ -74,7 +74,9 @@ only read the drawer; nothing but the app's store writes it.
   checks the ETag, takes the backup and saves.
 - After changing the API, regenerate `frontend/openapi.json` and
   `frontend/src/api-types.ts` (see Commands) and commit both. pytest and `npm run check`
-  fail until they match.
+  fail until they match. The same command writes `frontend/src/test/sample-view.json`, the
+  sample drawer as the API serves it, which the frontend's tests use; rerun it after
+  changing the rules or the sample fixture too.
 - The backend imports `inventory.layout` and never copies the rules. If the frontend needs
   rule logic, it calls the API.
 - iPhone Safari is a first-class target: follow "Design and devices" in the spec.

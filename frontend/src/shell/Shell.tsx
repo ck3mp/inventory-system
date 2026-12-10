@@ -1,10 +1,12 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { Link, Outlet, useLocation } from 'react-router'
 import { useDrawerEvents, useDrawerView, useHealth } from '../drawer'
 import { gridSize, percent } from '../format'
 import Icon, { Logo, type IconName } from '../Icon'
 import { useIsPhone } from '../media'
+import { SearchQuery } from '../search'
 import ChangeNotice, { type Notice } from './ChangeNotice'
+import SearchBox from './SearchBox'
 import StatusBanner from './StatusBanner'
 import s from './Shell.module.css'
 
@@ -87,7 +89,7 @@ function TopBar() {
   const summary = view?.summary
   return (
     <header className={s.topbar}>
-      {/* Search (F4) goes here, opened with ⌘K. */}
+      <SearchBox />
       {counts && summary && (
         <p className={s.stats}>
           <span>
@@ -123,22 +125,26 @@ export default function Shell() {
   const [notice, setNotice] = useState<Notice | null>(null)
   useDrawerEvents((text) => setNotice((last) => ({ id: (last?.id ?? 0) + 1, text })))
   const dismiss = useCallback(() => setNotice(null), [])
+  const [query, setQuery] = useState('')
+  const search = useMemo(() => ({ query, setQuery }), [query])
 
   return (
-    <div className={phone ? s.phone : s.desktop} data-layout={phone ? 'phone' : 'desktop'}>
-      <a className={s.skip} href="#content">
-        Skip to content
-      </a>
-      {!phone && <Sidebar />}
-      <div className={s.body}>
-        {!phone && <TopBar />}
-        <main id="content" className={s.main} tabIndex={-1}>
-          <StatusBanner />
-          <Outlet />
-        </main>
+    <SearchQuery value={search}>
+      <div className={phone ? s.phone : s.desktop} data-layout={phone ? 'phone' : 'desktop'}>
+        <a className={s.skip} href="#content">
+          Skip to content
+        </a>
+        {!phone && <Sidebar />}
+        <div className={s.body}>
+          {!phone && <TopBar />}
+          <main id="content" className={s.main} tabIndex={-1}>
+            <StatusBanner />
+            <Outlet />
+          </main>
+        </div>
+        {phone && <TabBar />}
+        <ChangeNotice notice={notice} onDismiss={dismiss} />
       </div>
-      {phone && <TabBar />}
-      <ChangeNotice notice={notice} onDismiss={dismiss} />
-    </div>
+    </SearchQuery>
   )
 }

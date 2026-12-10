@@ -1,0 +1,347 @@
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(16rem, 28vw, 22rem);
+  gap: var(--space-4);
+  align-items: start;
+}
+
+.main {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.aside {
+  position: sticky;
+  top: var(--space-4);
+  max-height: calc(100dvh - 2 * var(--space-4));
+  overflow-y: auto;
+  padding: var(--space-5);
+  border-radius: var(--radius-lg);
+  background: var(--panel);
+  box-shadow: var(--shadow);
+}
+
+.loading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.muted {
+  color: var(--sub);
+}
+
+/* ---- filters ---- */
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3) var(--space-4);
+}
+
+.show {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 10px;
+  background: var(--chip);
+}
+
+.showButton {
+  min-height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.showButton[aria-pressed='true'] {
+  background: var(--thumb);
+  box-shadow: 0 1px 3px var(--shadow-edge), 0 1px 2px var(--shadow-haze);
+  font-weight: 600;
+}
+
+.selects {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+}
+
+.select {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.selectLabel {
+  font-size: var(--text-xs);
+  color: var(--sub);
+}
+
+.select select {
+  min-height: 36px;
+  padding: 0 28px 0 10px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--panel);
+  box-shadow: 0 0 0 1px var(--line);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-md);
+  appearance: none;
+}
+
+.selectBox {
+  position: relative;
+  display: flex;
+}
+
+.selectBox select {
+  flex: 1;
+}
+
+/* The select's arrow, in the theme's colour. */
+.selectBox::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  right: 12px;
+  width: 6px;
+  height: 6px;
+  border: solid var(--sub);
+  border-width: 0 2px 2px 0;
+  transform: translateY(-70%) rotate(45deg);
+  pointer-events: none;
+}
+
+.count {
+  font-size: var(--text-sm);
+  color: var(--sub);
+}
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  padding: var(--space-5);
+  border-radius: var(--radius-lg);
+  background: var(--panel);
+  box-shadow: var(--shadow);
+}
+
+.empty a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+/* ---- desktop table ---- */
+
+.tableWrap {
+  overflow-x: auto;
+  border-radius: var(--radius-lg);
+  background: var(--panel);
+  box-shadow: var(--shadow);
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-md);
+}
+
+.table th {
+  padding: 0;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.sort {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  min-height: 40px;
+  padding: 0 var(--space-3);
+  border: 0;
+  background: transparent;
+  color: var(--sub);
+  font: inherit;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.table th[aria-sort] .sort {
+  color: var(--text);
+}
+
+.arrow {
+  width: 0;
+  height: 0;
+  border: 4px solid transparent;
+}
+
+.arrow[data-dir='asc'] {
+  margin-top: -4px;
+  border-bottom-color: currentColor;
+}
+
+.arrow[data-dir='desc'] {
+  margin-top: 4px;
+  border-top-color: currentColor;
+}
+
+.table td {
+  padding: 6px var(--space-3);
+  border-bottom: 1px solid var(--line);
+  vertical-align: middle;
+}
+
+.table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.table tbody tr {
+  cursor: pointer;
+  transition: background-color var(--quick) var(--ease);
+}
+
+@media (hover: hover) {
+  .table tbody tr:hover {
+    background: var(--chip);
+  }
+}
+
+.table tbody tr[aria-current='true'] {
+  background: var(--accent-soft);
+}
+
+.pick {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+.reach[data-buried='true'],
+.sub [data-buried='true'] {
+  color: var(--lift-text);
+}
+
+/* ---- the iPhone's list ---- */
+
+.list {
+  padding: 0;
+  list-style: none;
+  border-radius: var(--radius-lg);
+  background: var(--panel);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+
+.list li + li .row {
+  border-top: 1px solid var(--line);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 60px;
+  padding: var(--space-2) var(--space-3) var(--space-2) var(--space-4);
+  color: var(--sub);
+  text-decoration: none;
+}
+
+.row:active {
+  background: var(--chip);
+}
+
+.text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.name {
+  overflow: hidden;
+  color: var(--text);
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.sub {
+  overflow: hidden;
+  font-size: var(--text-md);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* The iPhone: one line of status buttons, then the selects two by two, touch-sized. */
+:global([data-layout='phone']) .filters {
+  flex-direction: column;
+  flex-wrap: nowrap; /* a wrapping column would be as wide as its widest child */
+  align-items: stretch;
+}
+
+:global([data-layout='phone']) .show {
+  align-self: stretch;
+}
+
+:global([data-layout='phone']) .showButton {
+  flex: 1;
+  min-height: 36px;
+  padding: 0 6px;
+}
+
+:global([data-layout='phone']) .selects {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+:global([data-layout='phone']) .select select {
+  min-width: 0;
+  min-height: var(--touch);
+  font-size: var(--text-field); /* 16 px or more, or Safari zooms in */
+}
+
+@media (max-width: 1023px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .aside {
+    position: static;
+    max-height: none;
+  }
+}

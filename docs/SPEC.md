@@ -221,7 +221,8 @@ are in `frontend/src/styles/tokens.css`; components use them through CSS Modules
 - **iPhone:** a bottom tab bar (Find, Map, Bins, Add).
   - Find is the home screen: a large search box. Choosing a result zooms the map to the
     bin, highlights what must be lifted first and says e.g. "Lift W2 and W3".
-  - Bin details open as a bottom sheet that can be pulled to half or full height.
+  - Bin details open as a bottom sheet that can be pulled to half or full height. With
+    the phone turned sideways, they open in a panel on the right instead.
   - The map fits the screen width and shows codes only; pinch to zoom for more. In
     landscape there is room for names as well.
 - The front of the drawer is at the bottom of every map, on every device.
@@ -286,6 +287,8 @@ JavaScript bundle under about 200 KB gzipped.
 ### F5. Bin list
 - A table of all bins: sortable, and filterable by category, usage, level, "on top" or
   "buried", and "no home". On the iPhone it becomes a compact list.
+- A level's filter shows every bin on that level, including taller ones coming up from
+  below, as the level view does.
 
 ### F6. Add a bin
 - Form: name, short name (optional, ~15 characters), contents, category, size W × D × H,
@@ -391,7 +394,9 @@ read-only tools use the same functions. A future Claude client uses these endpoi
     and backups;
   - live updates through a real server, because the test client can't read a stream
     that never ends.
-- **Frontend:** Vitest and Testing Library for components.
+- **Frontend:** Vitest and Testing Library for components and screens, against the
+  sample drawer as the API serves it (`frontend/src/test/sample-view.json`, written with
+  the OpenAPI description; pytest checks it's current).
 - **End to end:** Playwright on desktop Chromium and on WebKit with an iPhone profile,
   covering the definition of done.
 - **Before 1.0:** a check on a real iPhone, in Safari and from the home screen.
@@ -408,8 +413,8 @@ Each phase is a branch and a PR. CI doesn't run on PRs, so the local checks are 
 | 3 | Rules library | Done: `ops.py`, `derive.py` and the fixes listed below, each with tests |
 | 4 | API | Done: file store (checked on requests that read or change the drawer, never polled; `/api/health` doesn't touch it), live updates for the app's own changes, ETags, backups, change log, every endpoint, API tests, generated TypeScript types. Also the change of direction: a standalone app for organising the drawer, changed only through its API, with no print pack |
 | 5 | Clean-up | Done: removed what was left of the Claude-chat era (see "Clean-up" below) |
-| 6 | Design and shell | This PR: mock-up approved, design tokens, desktop and iPhone layouts, manifest and icons, dark mode |
-| 7 | Read features | F1, F2, F3 (read-only), F4, F5. Release 0.2.0 |
+| 6 | Design and shell | Done: mock-up approved, design tokens, desktop and iPhone layouts, manifest and icons, dark mode |
+| 7 | Read features | This PR: F1, F2, F3 (read-only), F4, F5. Release 0.2.0 |
 | 8 | Edit and improve | F3 editing, F6, F7, F8, F9 (Improve), F10 |
 | 9 | 1.0 | End-to-end tests for the definition of done, iPhone check, NAS docs. Release 1.0.0 |
 
