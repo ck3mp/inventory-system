@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { copyFileSync } from 'node:fs'
-import { DRAWER, newestBackup, readDrawer, reset } from './drawer.ts'
+import { DRAWER, newestBackup, readDrawer, reset, validate } from './drawer.ts'
 
 // The definition of done: a backup copied over drawer.json shows up on the next page
 // load, without a restart.
@@ -21,4 +21,5 @@ test('a restored backup shows on the next page load', async ({ page, isMobile })
 
   await page.goto('/map?bin=X6')
   await expect(page.getByRole('heading', { name: 'Label maker tape' })).toBeVisible()
+  validate()
 })

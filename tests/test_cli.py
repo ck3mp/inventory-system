@@ -113,7 +113,7 @@ def test_suggest_as_json_has_each_spots_text_in_two_parts(drawer, capsys):
     [spot] = json.loads(capsys.readouterr().out)
     assert spot["where"] == "cols 6\u20137, rows 3\u20134, level 2"
     assert spot["how"].startswith("slide it under N2 RJ45 crimper (lift N2 out, ")
-    assert spot["reason"] == f"{spot['where']}: {spot['how']}"
+    assert spot["reason"] == f"{spot['where']}: {spot['how']}"  # it covers nothing
 
 
 def test_tools_use_the_apps_drawer_file(drawer, capsys):

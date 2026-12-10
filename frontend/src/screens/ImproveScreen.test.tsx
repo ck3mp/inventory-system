@@ -17,7 +17,7 @@ function move(code: string, gain: number, col: number, over: Partial<ImproveMove
     total: 586.3 - gain,
     parts,
     why: [],
-    spot: spot({ placement: { col, row: 4, level: 1, rotated: false }, reason: `cols ${col}–${col + 1}, rows 4–5, level 1: on the drawer floor` }),
+    spot: spot({ placement: { col, row: 4, level: 1, rotated: false }, where: `cols ${col}–${col + 1}, rows 4–5, level 1` }),
     summary: `move ${code} to col ${col}`,
     steps: [`Lift ${code} out`, `Put it at col ${col}`],
     ...over,
@@ -31,15 +31,17 @@ const MOVES = [
     spot: spot({
       placement: { col: 5, row: 3, level: 2, rotated: false },
       covers: ['N1'],
-      reason: 'col 5, row 3, level 2: on top of N1 Patch cables; covers N1',
+      where: 'col 5, row 3, level 2',
+      how: 'on top of N1 Patch cables',
     }),
   }),
 ]
 
+const improvement = (moves = MOVES, etag = SAMPLE.etag): Improvement => ({ etag, total: 586.3, parts, moves })
+
 function server(moves = MOVES) {
-  const improvement: Improvement = { etag: SAMPLE.etag, total: 586.3, parts, moves }
   return serveApi((call) => {
-    if (call.url === '/api/improve') return [200, improvement]
+    if (call.url === '/api/improve') return [200, improvement(moves)]
     if (call.method === 'POST') return [200, change({ code: 'N4', summary: 'moved N4 RJ45 plugs to col 5, row 3, level 2' })]
   })
 }
@@ -90,6 +92,44 @@ describe('improving the layout', () => {
     ])
     expect(address(router)).toBe('/improve')
     await waitFor(() => expect(api.calls.filter((c) => c.url === '/api/improve')).toHaveLength(2))
+  })
+
+  it('sends a move with the ETag of the drawer its list was worked out for, and fetches the list again if that has changed', async () => {
+    let lists = 0
+    const api = serveApi((call) => {
+      if (call.url === '/api/improve') return [200, improvement(MOVES, ++lists === 1 ? 'for-an-older-drawer' : SAMPLE.etag)]
+      if (call.method === 'POST') return [409, { error: 'stale', detail: 'The drawer has changed', etag: SAMPLE.etag }]
+    })
+    open('/improve')
+    const card = within(await screen.findByRole('region', { name: 'Move X3' }))
+    fireEvent.click(card.getByRole('button', { name: 'Apply this move' }))
+    expect((await screen.findByRole('alert')).textContent).toMatch(/^The drawer was changed somewhere else\./)
+    expect(api.writes()[0].headers['If-Match']).toBe('"for-an-older-drawer"')
+    await waitFor(() => expect(lists).toBe(2))
+  })
+
+  it('waits for the new list after a move before offering the next one', async () => {
+    let release = () => {}
+    const held = new Promise<void>((resolve) => (release = resolve))
+    let lists = 0
+    serveApi(async (call) => {
+      if (call.url === '/api/improve') {
+        if (++lists === 1) return [200, improvement()]
+        await held
+        return [200, improvement([MOVES[1]])]
+      }
+      if (call.method === 'POST') return [200, change({ code: 'X3', summary: 'moved X3 Magnets to col 11, row 4, level 1' })]
+    })
+    open('/improve')
+    const first = within(await screen.findByRole('region', { name: 'Move X3' }))
+    fireEvent.click(first.getByRole('button', { name: 'Apply this move' }))
+
+    // the old list is still on screen, but its moves were for the drawer before the change
+    const waiting = (await screen.findByRole('button', { name: 'Updating the list…' })) as HTMLButtonElement
+    expect(waiting.disabled).toBe(true)
+    release()
+    const next = within(await screen.findByRole('region', { name: 'Move N4' }))
+    expect((next.getByRole('button', { name: 'Apply this move' }) as HTMLButtonElement).disabled).toBe(false)
   })
 
   it('says when there is nothing to improve', async () => {

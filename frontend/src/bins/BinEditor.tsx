@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { updateBin, type BinUpdate, type Change } from '../api'
 import { useChange } from '../changes'
-import type { BinInfo, DrawerModel } from '../model'
+import { NO_USAGE, usageOptions } from '../describe'
+import { SHORT_NAME_MAX, type BinInfo, type DrawerModel } from '../model'
 import { sentence, useNotify } from '../notify'
 import b from '../ui/buttons.module.css'
 import Dialog from '../ui/Dialog'
@@ -12,15 +13,31 @@ import s from './BinEditor.module.css'
 
 // Editing a bin (F3): each field is saved as soon as you leave it, and the server checks it
 // like any other change. Saves go one at a time, so each sends the drawer's latest ETag.
+// A field whose save was refused says why underneath, and goes on saying it until its
+// value changes or is saved, whatever happens to the other fields.
 // A new category gives the bin a new code, so that asks first and says what the code will be.
 
 const WHOLE = /^\d+$/
+
+type FieldName = keyof BinUpdate
+
+/** A field with, under it, why its last save was refused. */
+function Refusable({ problem, children }: { problem: unknown; children: ReactNode }) {
+  return (
+    <div className={s.part}>
+      {children}
+      <ProblemNote error={problem} />
+    </div>
+  )
+}
 
 /** A text field that keeps what you type until it's saved, then shows the saved value. */
 function DraftField({
   label,
   saved,
   onSave,
+  problem,
+  onEdit,
   check,
   hint,
   optional,
@@ -31,6 +48,10 @@ function DraftField({
   label: string
   saved: string
   onSave: (value: string) => Promise<boolean>
+  /** Why the server refused its last save, if it did. */
+  problem: unknown
+  /** The value changed or was put back, so what was refused is no longer in the field. */
+  onEdit: () => void
   /** What's wrong with a value before it's sent, if anything. */
   check?: (value: string) => string | null
   hint?: string
@@ -41,35 +62,38 @@ function DraftField({
 }) {
   const [draft, setDraft] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const putBack = () => {
+    setDraft(null)
+    setError(null)
+    onEdit()
+  }
   const commit = async () => {
     if (draft === null) return
-    if (draft.trim() === saved.trim()) {
-      setDraft(null)
-      setError(null)
-      return
-    }
+    if (draft.trim() === saved.trim()) return putBack()
     const wrong = check?.(draft) ?? null
     setError(wrong)
     if (wrong) return
     if (await onSave(draft)) setDraft(null)
   }
   return (
-    <TextField
-      label={label}
-      value={draft ?? saved}
-      onChange={setDraft}
-      onBlur={() => void commit()}
-      onEscape={() => {
-        setDraft(null)
-        setError(null)
-      }}
-      error={error}
-      hint={hint}
-      optional={optional}
-      multiline={multiline}
-      numeric={numeric}
-      maxLength={maxLength}
-    />
+    <Refusable problem={problem}>
+      <TextField
+        label={label}
+        value={draft ?? saved}
+        onChange={(value) => {
+          setDraft(value)
+          onEdit()
+        }}
+        onBlur={() => void commit()}
+        onEscape={putBack}
+        error={error}
+        hint={hint}
+        optional={optional}
+        multiline={multiline}
+        numeric={numeric}
+        maxLength={maxLength}
+      />
+    </Refusable>
   )
 }
 
@@ -99,21 +123,41 @@ export default function BinEditor({
   }, [info.code])
   const change = useChange((changes: BinUpdate, etag: string) => updateBin(code.current, changes, { etag }))
   const queue = useRef<Promise<unknown>>(Promise.resolve())
+  // Why each field's last save was refused, for the fields where that still stands.
+  const [refused, setRefused] = useState<Partial<Record<FieldName, unknown>>>({})
   const [size, setSize] = useState<SizeText | null>(null)
   const [sizeError, setSizeError] = useState<string | null>(null)
   const [recode, setRecode] = useState<{ category: string; to: string } | null>(null)
   const [asking, setAsking] = useState<unknown>(null)
 
-  /** Saves after any save already under way; true if it was saved. */
-  const save = (changes: BinUpdate): Promise<Change | null> => {
-    const run = queue.current.then(() => change.mutateAsync(changes)).then(
-      (c) => c,
-      () => null,
-    )
+  const settle = (field: FieldName, problem?: unknown) =>
+    setRefused((all) => (all[field] === problem ? all : { ...all, [field]: problem }))
+  /** What a field needs to show its refusal, and to drop it once its value changes. */
+  const refusal = (field: FieldName) => ({ problem: refused[field], onEdit: () => settle(field) })
+
+  /** Saves one field, after any save already under way. Null if it was refused. */
+  const save = <K extends FieldName>(field: K, value: BinUpdate[K]): Promise<Change | null> => {
+    const run = queue.current
+      .then(() => change.mutateAsync({ [field]: value } as BinUpdate))
+      .then(
+        (done) => {
+          settle(field)
+          return done
+        },
+        (problem: unknown) => {
+          settle(field, problem)
+          return null
+        },
+      )
     queue.current = run
     return run
   }
-  const saved = async (changes: BinUpdate) => (await save(changes)) !== null
+  const saved = async <K extends FieldName>(field: K, value: BinUpdate[K]) => (await save(field, value)) !== null
+  const putSizeBack = () => {
+    setSize(null)
+    setSizeError(null)
+    settle('size')
+  }
 
   const askCategory = async (category: string) => {
     if (category === bin.category) return
@@ -127,7 +171,7 @@ export default function BinEditor({
   }
   const confirmCategory = async () => {
     if (!recode) return
-    const done = await save({ category: recode.category })
+    const done = await save('category', recode.category)
     setRecode(null)
     if (done?.code && done.code !== info.code) {
       code.current = done.code // before any save queued behind this one
@@ -140,22 +184,19 @@ export default function BinEditor({
     if (!size) return
     const parts = [size.width, size.depth, size.height].map((v) => v.trim())
     const current = sizeText(info)
-    if (parts.join() === [current.width, current.depth, current.height].join()) {
-      setSize(null)
-      setSizeError(null)
-      return
-    }
+    if (parts.join() === [current.width, current.depth, current.height].join()) return putSizeBack()
     if (!parts.every((v) => WHOLE.test(v) && Number(v) > 0)) {
       setSizeError('Each one a whole number of grid units, 1 or more.')
       return
     }
     setSizeError(null)
     const [width, depth, height] = parts.map(Number)
-    if (await saved({ size: { width, depth, height } })) setSize(null)
+    if (await saved('size', { width, depth, height })) setSize(null)
   }
 
-  const usage = bin.usage == null ? 'none' : String(bin.usage)
-  const status = change.isPending ? 'Saving…' : change.isError ? 'Not saved' : change.isSuccess ? 'Saved' : 'Changes save as you go'
+  const usage = bin.usage == null ? NO_USAGE : String(bin.usage)
+  const notSaved = Object.values(refused).some((problem) => problem !== undefined)
+  const status = change.isPending ? 'Saving…' : notSaved ? 'Not saved' : change.isSuccess ? 'Saved' : 'Changes save as you go'
   const nameCategory = (id: string) => model.categories.find((c) => c.id === id)?.name ?? id
 
   return (
@@ -164,7 +205,7 @@ export default function BinEditor({
         <BinBadge info={info} size="large" />
         <div className={s.titles}>
           <h2 className={s.title}>Editing {info.code}</h2>
-          <p className={s.status} role="status" data-state={change.isError ? 'error' : undefined}>
+          <p className={s.status} role="status" data-state={notSaved ? 'error' : undefined}>
             {status}
           </p>
         </div>
@@ -173,70 +214,89 @@ export default function BinEditor({
         </button>
       </header>
 
-      <ProblemNote error={change.error ?? asking} />
-
       <DraftField
         label="Name"
         saved={bin.name}
-        onSave={(name) => saved({ name: name.trim() })}
+        onSave={(name) => saved('name', name.trim())}
         check={(v) => (v.trim() ? null : 'A bin needs a name.')}
+        {...refusal('name')}
       />
       <DraftField
         label="Short name"
         optional
         hint="Shown on the map: about 15 characters. Leave it empty to use the start of the name."
         saved={bin.short_name ?? ''}
-        onSave={(short) => saved({ short_name: short.trim() })}
-        maxLength={24}
+        onSave={(short) => saved('short_name', short.trim())}
+        maxLength={SHORT_NAME_MAX}
+        {...refusal('short_name')}
       />
-      <SelectField label="Category" value={bin.category} onChange={(c) => void askCategory(c)} hint="A new category gives the bin a new code.">
-        {model.categories.map((c) => (
-          <option key={c.id} value={c.id}>
-            {c.name}
-          </option>
-        ))}
-      </SelectField>
-      <Segments
-        label="How often it's used"
-        options={[
-          ...model.tiers.map((t) => ({ value: String(t.tier), label: t.name })),
-          { value: 'none', label: 'Empty spare' },
-        ]}
-        value={usage}
-        onChange={(v) => void save({ usage: v === 'none' ? null : Number(v) })}
-      />
-      <SizeField
-        label="Size in grid units"
-        hint={info.facts.placed ? 'Checked against the bins around it before it’s saved.' : undefined}
-        value={size ?? sizeText(info)}
-        onChange={setSize}
-        onBlur={() => void commitSize()}
-        error={sizeError}
-      />
+      <Refusable problem={asking ?? refused.category}>
+        <SelectField label="Category" value={bin.category} onChange={(c) => void askCategory(c)} hint="A new category gives the bin a new code.">
+          {model.categories.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.name}
+            </option>
+          ))}
+        </SelectField>
+      </Refusable>
+      <Refusable problem={refused.usage}>
+        {/* Each choice is saved at once, so the arrow keys only move between them. */}
+        <Segments
+          label="How often it's used"
+          options={usageOptions(model, bin.category)}
+          value={usage}
+          onChange={(v) => void save('usage', v === NO_USAGE ? null : Number(v))}
+          arrowsChoose={false}
+        />
+      </Refusable>
+      <Refusable problem={refused.size}>
+        <SizeField
+          label="Size in grid units"
+          hint={info.facts.placed ? 'Checked against the bins around it before it’s saved.' : undefined}
+          value={size ?? sizeText(info)}
+          onChange={(value) => {
+            setSize(value)
+            settle('size')
+          }}
+          onBlur={() => void commitSize()}
+          onEscape={putSizeBack}
+          error={sizeError}
+        />
+      </Refusable>
       <DraftField
         label="Compartments"
         optional
         numeric
         saved={bin.compartments == null ? '' : String(bin.compartments)}
-        onSave={(v) => saved({ compartments: v.trim() ? Number(v) : null })}
+        onSave={(v) => saved('compartments', v.trim() ? Number(v) : null)}
         check={(v) => (!v.trim() || (WHOLE.test(v.trim()) && Number(v) > 0) ? null : 'A whole number, or leave it empty.')}
+        {...refusal('compartments')}
       />
-      <DraftField label="Contents" optional multiline saved={bin.contents ?? ''} onSave={(v) => saved({ contents: v.trim() })} />
+      <DraftField
+        label="Contents"
+        optional
+        multiline
+        saved={bin.contents ?? ''}
+        onSave={(v) => saved('contents', v.trim())}
+        {...refusal('contents')}
+      />
       <DraftField
         label="Keywords"
         optional
         hint="Words that should find it in a search, separated by commas."
         saved={(bin.keywords ?? []).join(', ')}
         onSave={(v) =>
-          saved({
-            keywords: v
+          saved(
+            'keywords',
+            v
               .split(',')
               .map((k) => k.trim())
               .filter(Boolean),
-          })
+          )
         }
+        {...refusal('keywords')}
       />
-      <DraftField label="Notes" optional multiline saved={bin.notes ?? ''} onSave={(v) => saved({ notes: v.trim() })} />
+      <DraftField label="Notes" optional multiline saved={bin.notes ?? ''} onSave={(v) => saved('notes', v.trim())} {...refusal('notes')} />
 
       <button type="button" className={b.secondary} onClick={onDone}>
         Done

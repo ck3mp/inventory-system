@@ -38,8 +38,7 @@ test('adds the example bin at the best spot offered', async ({ page, request }) 
     await request.post('/api/suggest', { data: { size: BIN.size, usage: 2, category: 'U', top: 5 } })
   ).json()) as { spots: Spot[] }
   for (const [i, spot] of spots.entries()) {
-    const place = spot.reason.split(': ')[0]
-    await expect(options.nth(i)).toContainText(place.charAt(0).toUpperCase() + place.slice(1))
+    await expect(options.nth(i)).toContainText(spot.where.charAt(0).toUpperCase() + spot.where.slice(1))
     const where = spot.kind === 'slide_under' ? { slide_under: spot.lifts } : { placement: spot.placement }
     const dry = await request.post('/api/bins?dry_run=1', { data: { ...BIN, ...where } })
     expect(dry.status(), spot.reason).toBe(200)

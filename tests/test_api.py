@@ -558,8 +558,9 @@ def test_suggest_homes_for_a_new_bin_and_every_one_is_valid(drawer):
     assert [s["score"] for s in spots] == sorted(s["score"] for s in spots)
     # where it is and how the bin gets there, apart and as one line
     assert spots[0]["where"] == "cols 9\u201310, rows 1\u20132, level 2"
-    assert spots[0]["how"] == "on top of M1 Fuses & plug tops; covers M1"
-    assert all(s["reason"] == f"{s['where']}: {s['how']}" for s in spots)
+    assert spots[0]["how"] == "on top of M1 Fuses & plug tops"
+    assert spots[0]["reason"] == f"{spots[0]['where']}: {spots[0]['how']}; covers M1"
+    assert all(s["reason"].startswith(f"{s['where']}: {s['how']}") for s in spots)
     every = c.post("/api/suggest", json={**new, "all": True}).json()["spots"]
     assert len(every) > 5 and every[:5] == spots
     for s in every:  # placing the bin at any of them passes the rules
@@ -627,8 +628,8 @@ def test_improve_lists_moves_and_applying_one_lowers_the_total(drawer):
     assert first["code"] == "U3" and first["gain"] == pytest.approx(41.6)
     assert first["why"][0] == "4 rows nearer the front"
     assert first["spot"]["where"] == "cols 9\u201310, rows 1\u20132, level 2"
-    assert first["spot"]["how"] == "on top of M1 Fuses & plug tops; covers M1"
-    assert first["spot"]["reason"] == f"{first['spot']['where']}: {first['spot']['how']}"
+    assert first["spot"]["how"] == "on top of M1 Fuses & plug tops"
+    assert first["spot"]["covers"] == ["M1"]
     assert first["steps"] == ["Take U3 out", "Put U3 on top of M1"]
     r = c.post(
         "/api/bins/U3/move",

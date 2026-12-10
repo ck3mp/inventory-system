@@ -948,12 +948,12 @@ export interface components {
             where: string;
             /**
              * How
-             * @description e.g. "on top of M1 Fuses; covers M1"
+             * @description What it goes on or under, e.g. "on top of M1 Fuses"
              */
             how: string;
             /**
              * Reason
-             * @description The two as one line: `where`, a colon, `how`
+             * @description One line: `where`, `how` and what it covers
              */
             reason: string;
         };

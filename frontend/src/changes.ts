@@ -1,11 +1,11 @@
 // Changing the drawer. Every change goes to the API with the ETag of the drawer this page
 // shows, so it can't overwrite a change made somewhere else, and the server checks it
-// against the rules. Afterwards the drawer is fetched again, so every screen shows the
-// result; the live update for this page's own change is ignored (see useDrawerEvents).
+// against the rules. Afterwards the drawer is fetched again, once, so every screen shows
+// the result; the live update for this page's own change is ignored (see sendingChange).
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ApiFailure, getImprove, type Change, type Issue } from './api'
-import { cachedEtag, markOwnChange, queryKeys, useDrawerView } from './drawer'
+import { cachedEtag, queryKeys, sendingChange, useDrawerView } from './drawer'
 
 /** Whether changes can be made: not while the file breaks the rules (read-only, F10). */
 export function useCanEdit(): boolean {
@@ -22,29 +22,44 @@ export function useChange<V>(send: (vars: V, etag: string) => Promise<Change>) {
     mutationFn: async (vars: V) => {
       const etag = cachedEtag(client)
       if (!etag) throw new Error("The drawer hasn't loaded yet.")
-      return send(vars, etag)
+      const answered = sendingChange(client)
+      let saved: string | undefined
+      try {
+        const change = await send(vars, etag)
+        if (change.saved) saved = change.etag
+        return change
+      } finally {
+        answered(saved)
+      }
     },
     onSuccess: async (change) => {
       if (!change.saved) return
-      markOwnChange(change.etag)
       void client.invalidateQueries({ queryKey: queryKeys.improve })
       await client.invalidateQueries({ queryKey: queryKeys.drawer })
     },
     onError: (error) => {
-      // The drawer on screen is out of date, or can't be changed: show the latest.
+      // The drawer on screen is out of date, or can't be changed: show the latest, and
+      // work out Improve's moves again, since they were for the old one.
       if (error instanceof ApiFailure && ['stale', 'read_only', 'unavailable'].includes(error.body.error)) {
+        void client.invalidateQueries({ queryKey: queryKeys.improve })
         void client.invalidateQueries({ queryKey: queryKeys.drawer })
       }
     },
   })
 }
 
-/** The moves Improve suggests (F9), for the drawer as it is now. */
+/**
+ * The moves Improve suggests (F9). The answer carries the ETag of the drawer they were
+ * worked out for, and a move is sent with that one. They are fetched again whenever the
+ * drawer is: after a change, and when the app comes back to the foreground (see useDrawer).
+ */
 export function useImprove(enabled = true) {
   return useQuery({
     queryKey: queryKeys.improve,
     queryFn: ({ signal }) => getImprove(signal),
     staleTime: Infinity,
+    refetchOnWindowFocus: 'always',
+    refetchOnReconnect: 'always',
     enabled,
   })
 }

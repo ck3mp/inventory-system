@@ -45,16 +45,19 @@ export default function BinDetail({
   const id = useId()
   const canEdit = useCanEdit()
   const [, select] = useSelectedBin()
-  // The bin being edited, by code: choosing another bin ends editing, and a new category
-  // (a new code) carries on with it.
+  // The bin being edited, by the code it had when editing began. A new category gives it
+  // a new code and keeps that one as a previous code, which no other bin then has, so
+  // editing carries on. Choosing another bin ends it.
   const [editing, setEditing] = useState<string | null>(null)
   const { bin } = info
   const steps = liftSteps(info)
   const facts = isPlaced(info) ? info.facts : null
   const reach = !facts ? 'No home yet' : facts.on_top ? 'On top: just lift it out' : facts.reach
 
-  // A new category changes the code before the address catches up: the old code is kept.
-  const isEditing = editing !== null && (editing === info.code || Boolean(bin.previous_codes?.includes(editing)))
+  const recoded = editing !== null && !model.byCode.has(editing) && Boolean(bin.previous_codes?.includes(editing))
+  const isEditing = editing !== null && (editing === info.code || recoded)
+  // Another bin was chosen: forget the edit, so coming back to this one shows its details.
+  if (editing !== null && !isEditing) setEditing(null)
 
   if (isEditing && canEdit) {
     return (
@@ -62,10 +65,7 @@ export default function BinDetail({
         <BinEditor
           info={info}
           model={model}
-          onRenamed={(code) => {
-            setEditing(code)
-            select(code)
-          }}
+          onRenamed={select}
           onDone={() => setEditing(null)}
         />
       </article>

@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from '@testing-library/react'
+import { act, fireEvent, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import type { Call } from '../test/helpers'
 import { change, open, SAMPLE, serveApi, setUp, spot } from '../test/helpers'
@@ -9,10 +9,10 @@ import { change, open, SAMPLE, serveApi, setUp, spot } from '../test/helpers'
 setUp()
 
 const at = (col: number, row: number, level: number, score: number) =>
-  spot({ placement: { col, row, level, rotated: false }, score, reason: `col ${col}, row ${row}, level ${level}: somewhere` })
+  spot({ placement: { col, row, level, rotated: false }, score, where: `col ${col}, row ${row}, level ${level}`, how: 'on top of N1 Patch cables' })
 
-// X3 is at col 9, row 7, level 2; the server lists that spot too, but it isn't offered.
-const SPOTS = [at(9, 7, 2, 0), at(5, 3, 2, 1), at(7, 3, 2, 2), at(5, 5, 2, 3)]
+// X3 is at col 9, row 7, level 2; the server leaves that spot out.
+const SPOTS = [at(5, 3, 2, 1), at(7, 3, 2, 2), at(5, 5, 2, 3)]
 
 function server(code = 'X3') {
   return serveApi((call: Call) => {
@@ -30,7 +30,7 @@ function server(code = 'X3') {
 const card = () => within(screen.getByRole('region', { name: 'In the drawer' }))
 
 describe('moving a bin', () => {
-  it('offers the best spots but not the one it is in, and moves it', async () => {
+  it('offers the best spots, and moves it', async () => {
     const api = server()
     open('/move/X3')
     expect(await screen.findByRole('heading', { level: 1, name: 'Move X3 Magnets' })).toBeTruthy()
@@ -38,7 +38,7 @@ describe('moving a bin', () => {
     expect(api.calls.find((c) => c.url === '/api/suggest')?.body).toEqual({ move: 'X3', all: true })
     const options = within(await screen.findByRole('list', { name: 'Best spots' })).getAllByRole('button')
     expect(options.map((o) => o.textContent!.split('Col')[0])).toEqual(['1', '2', '3'])
-    expect(options[0].textContent).toBe('1Col 5, row 3, level 2Somewhere')
+    expect(options[0].textContent).toBe('1Col 5, row 3, level 2On top of N1 Patch cables')
     expect(await card().findByText('Put X3 at col 5, row 3')).toBeTruthy()
 
     fireEvent.click(card().getByRole('button', { name: 'Move X3 here' }))
@@ -78,6 +78,54 @@ describe('moving a bin', () => {
     fireEvent.keyDown(map, { key: 'Enter' })
     expect(await screen.findByRole('heading', { name: 'X3 is saved' })).toBeTruthy()
     expect(api.writes()[0].body).toEqual({ placement: { col: 5, row: 3, level: 2, rotated: false } })
+  })
+
+  async function byHand() {
+    open('/move/X3')
+    await screen.findByRole('list', { name: 'Best spots' })
+    fireEvent.click(screen.getByRole('radio', { name: 'Place it myself' }))
+    return screen.getByRole('application', { name: /^Place X3/ })
+  }
+
+  it('leaves keys held with Command, Control or Option to the browser', async () => {
+    const api = server()
+    const map = await byHand()
+    expect(await card().findByText('Put X3 at col 5, row 3')).toBeTruthy()
+    for (const held of [{ metaKey: true }, { ctrlKey: true }, { altKey: true }]) {
+      // fireEvent says whether the key was left alone (not prevented)
+      for (const key of ['ArrowRight', 'r', 'Enter']) expect(fireEvent.keyDown(map, { key, ...held })).toBe(true)
+    }
+    await new Promise((soon) => setTimeout(soon))
+    expect(card().getByText('Put X3 at col 5, row 3')).toBeTruthy()
+    expect(api.writes()).toEqual([])
+    expect(fireEvent.keyDown(map, { key: 'ArrowRight' })).toBe(false)
+    expect(await card().findByText('Put X3 at col 7, row 3')).toBeTruthy()
+  })
+
+  it('saves once when Enter is pressed twice', async () => {
+    const api = server()
+    const map = await byHand()
+    await card().findByText('Put X3 at col 5, row 3')
+    // both before the page has drawn that it's saving
+    act(() => {
+      fireEvent.keyDown(map, { key: 'Enter' })
+      fireEvent.keyDown(map, { key: 'Enter' })
+    })
+    expect(await screen.findByRole('heading', { name: 'X3 is saved' })).toBeTruthy()
+    expect(api.writes()).toHaveLength(1)
+  })
+
+  it("doesn't save with Enter a spot the server has refused", async () => {
+    const api = serveApi((call) => {
+      if (call.url === '/api/suggest') return [200, { spots: SPOTS }]
+      if (call.url.endsWith('dry_run=1')) return [422, { error: 'blocked', detail: 'Lift X3 first', lift: [['X3']] }]
+    })
+    const map = await byHand()
+    expect((await card().findByRole('alert')).textContent).toBe('Lift X3 first')
+    expect((card().getByRole('button', { name: 'Move X3 here' }) as HTMLButtonElement).disabled).toBe(true)
+    fireEvent.keyDown(map, { key: 'Enter' })
+    await new Promise((soon) => setTimeout(soon))
+    expect(api.writes()).toEqual([])
   })
 
   it('says which bins to move first, and comes back afterwards', async () => {

@@ -9,13 +9,19 @@ import { change, field, fillSize, layout, open, SAMPLE, serveApi, setUp, spot, v
 setUp()
 
 const SPOTS = [
-  spot({ placement: { col: 9, row: 1, level: 2, rotated: false }, sits_on: ['M1'], reason: 'cols 9–10, rows 1–2, level 2: on top of M1 Fuses & plug tops' }),
-  spot({ placement: { col: 11, row: 4, level: 1, rotated: false }, score: 3, reason: 'cols 11–12, rows 4–5, level 1: on the drawer floor' }),
+  spot({
+    placement: { col: 9, row: 1, level: 2, rotated: false },
+    sits_on: ['M1'],
+    where: 'cols 9–10, rows 1–2, level 2',
+    how: 'on top of M1 Fuses & plug tops',
+  }),
+  spot({ placement: { col: 11, row: 4, level: 1, rotated: false }, score: 3, where: 'cols 11–12, rows 4–5, level 1' }),
   spot({
     placement: { col: 5, row: 3, level: 2, rotated: false },
     covers: ['N1'],
     score: 4,
-    reason: 'cols 5–6, rows 3–4, level 2: on top of N1 Patch cables; covers N1',
+    where: 'cols 5–6, rows 3–4, level 2',
+    how: 'on top of N1 Patch cables',
   }),
 ]
 
@@ -72,6 +78,34 @@ describe('adding a bin', () => {
     expect(screen.getByText('Choose a category.')).toBeTruthy()
     expect(screen.getByText('Width, depth and height, each a whole number of grid units.')).toBeTruthy()
     expect(api.calls.filter((c) => c.method !== 'GET')).toEqual([])
+  })
+
+  it('offers “Empty spare” for the spares category only, and puts the usual usage back on leaving it', async () => {
+    server()
+    open('/add')
+    const category = await screen.findByRole('combobox', { name: 'Category' })
+    const usage = (name: string) => screen.queryByRole('radio', { name })
+    expect(usage('Empty spare')).toBeNull()
+
+    fireEvent.change(category, { target: { value: 'Z' } })
+    expect(usage('Regular')!.getAttribute('aria-checked')).toBe('true')
+    fireEvent.click(usage('Empty spare')!)
+    expect(usage('Empty spare')!.getAttribute('aria-checked')).toBe('true')
+
+    fireEvent.change(category, { target: { value: 'U' } })
+    expect(usage('Empty spare')).toBeNull()
+    expect(usage('Regular')!.getAttribute('aria-checked')).toBe('true')
+  })
+
+  it('chooses the usage with the arrow keys: nothing is saved until the end', async () => {
+    server()
+    open('/add')
+    const regular = await screen.findByRole('radio', { name: 'Regular' })
+    regular.focus()
+    fireEvent.keyDown(regular, { key: 'ArrowRight' })
+    const occasional = screen.getByRole('radio', { name: 'Occasional' })
+    expect(occasional.getAttribute('aria-checked')).toBe('true')
+    expect(document.activeElement).toBe(occasional)
   })
 
   it('offers the best spots, shows the steps for the chosen one and saves it there', async () => {
