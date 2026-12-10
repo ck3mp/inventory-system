@@ -1,0 +1,2736 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Inventory",
+    "version": "see /api/health"
+  },
+  "paths": {
+    "/api/health": {
+      "get": {
+        "summary": "Health",
+        "description": "The app is up, with the drawer as it was last read. The file isn't checked, so\nDocker's health check leaves the NAS alone; `GET /api/drawer` checks it. A missing or\nbroken drawer file is reported here, but doesn't make the app unhealthy: it stays up\nto say so.",
+        "operationId": "health_api_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/drawer": {
+      "get": {
+        "summary": "Drawer",
+        "description": "The whole document, its issues, and everything derived from it: per bin what it\nsits on, what's above and below it, what to lift to reach it and how much shows;\nlevel views, free squares, volume and counts. The file is checked first, so an\noutside edit shows on the next request.",
+        "operationId": "drawer_api_drawer_get",
+        "parameters": [
+          {
+            "name": "if-none-match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If-None-Match"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The drawer, with an ETag header",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DrawerView"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "304": {
+            "description": "Unchanged since the ETag in If-None-Match"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        }
+      }
+    },
+    "/api/events": {
+      "get": {
+        "summary": "Events",
+        "description": "Live updates, as server-sent events:\n\n- `ready` on connecting: `{\"etag\", \"state\"}`. Fetch the drawer again if the ETag\n  isn't the one you have; a dropped connection reconnects after 2 seconds.\n- `changed` when the app changes the drawer, with `source` `app` and `summary` the\n  change log line; or when a request notices that the file was replaced (a hand edit\n  or a restored backup), with `source` `outside`. The file isn't watched, so that\n  shows once something reads the drawer, such as a page reload. Data: `{\"etag\", \"state\",\n  \"source\", \"summary\", \"at\"}`.\n- a `: ping` comment every 15 seconds, so proxies keep the connection open.",
+        "operationId": "events_api_events_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "text/event-stream": {
+                "itemSchema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "string"
+                    },
+                    "event": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "retry": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/bins": {
+      "post": {
+        "summary": "Add Bin",
+        "description": "Add a bin: at a placement, slid under a top bin, or with neither (no home yet).",
+        "operationId": "add_bin_api_bins_post",
+        "parameters": [
+          {
+            "name": "dry_run",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Check the change without saving it",
+              "default": false,
+              "title": "Dry Run"
+            },
+            "description": "Check the change without saving it"
+          },
+          {
+            "name": "if-match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The drawer's ETag, from GET /api/drawer. Not needed for a dry run.",
+              "title": "If-Match"
+            },
+            "description": "The drawer's ETag, from GET /api/drawer. Not needed for a dry run."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddBin"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Change"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "423": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Locked"
+          },
+          "428": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Precondition Required"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        }
+      }
+    },
+    "/api/bins/{code}": {
+      "patch": {
+        "summary": "Update Bin",
+        "description": "Change any of: name, short name, contents, keywords, compartments, usage, notes,\ncategory and size. A new category gives the bin a new code, and keeps the old one in\nits previous codes.",
+        "operationId": "update_bin_api_bins__code__patch",
+        "parameters": [
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Code"
+            }
+          },
+          {
+            "name": "dry_run",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Check the change without saving it",
+              "default": false,
+              "title": "Dry Run"
+            },
+            "description": "Check the change without saving it"
+          },
+          {
+            "name": "if-match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The drawer's ETag, from GET /api/drawer. Not needed for a dry run.",
+              "title": "If-Match"
+            },
+            "description": "The drawer's ETag, from GET /api/drawer. Not needed for a dry run."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BinUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Change"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "423": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Locked"
+          },
+          "428": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Precondition Required"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Delete Bin",
+        "description": "Delete a bin.",
+        "operationId": "delete_bin_api_bins__code__delete",
+        "parameters": [
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Code"
+            }
+          },
+          {
+            "name": "dry_run",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Check the change without saving it",
+              "default": false,
+              "title": "Dry Run"
+            },
+            "description": "Check the change without saving it"
+          },
+          {
+            "name": "if-match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The drawer's ETag, from GET /api/drawer. Not needed for a dry run.",
+              "title": "If-Match"
+            },
+            "description": "The drawer's ETag, from GET /api/drawer. Not needed for a dry run."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Change"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "423": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Locked"
+          },
+          "428": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Precondition Required"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        }
+      }
+    },
+    "/api/bins/{code}/move": {
+      "post": {
+        "summary": "Move Bin",
+        "description": "Move a bin to a new placement, or slide it under a top bin with the same footprint.\nA bin with others on top can't move until they do.",
+        "operationId": "move_bin_api_bins__code__move_post",
+        "parameters": [
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Code"
+            }
+          },
+          {
+            "name": "dry_run",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Check the change without saving it",
+              "default": false,
+              "title": "Dry Run"
+            },
+            "description": "Check the change without saving it"
+          },
+          {
+            "name": "if-match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The drawer's ETag, from GET /api/drawer. Not needed for a dry run.",
+              "title": "If-Match"
+            },
+            "description": "The drawer's ETag, from GET /api/drawer. Not needed for a dry run."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MoveBin"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Change"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "423": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Locked"
+          },
+          "428": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Precondition Required"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        }
+      }
+    },
+    "/api/bins/{code}/unplace": {
+      "post": {
+        "summary": "Unplace Bin",
+        "description": "Take a bin out of the drawer but keep it, with no home.",
+        "operationId": "unplace_bin_api_bins__code__unplace_post",
+        "parameters": [
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Code"
+            }
+          },
+          {
+            "name": "dry_run",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Check the change without saving it",
+              "default": false,
+              "title": "Dry Run"
+            },
+            "description": "Check the change without saving it"
+          },
+          {
+            "name": "if-match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The drawer's ETag, from GET /api/drawer. Not needed for a dry run.",
+              "title": "If-Match"
+            },
+            "description": "The drawer's ETag, from GET /api/drawer. Not needed for a dry run."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Change"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "423": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Locked"
+          },
+          "428": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Precondition Required"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        }
+      }
+    },
+    "/api/renumber": {
+      "post": {
+        "summary": "Renumber",
+        "description": "Number each category front to back. `renamed` is the old to new mapping; old codes\nare kept in previous codes. Try it with `?dry_run=1` first.",
+        "operationId": "renumber_api_renumber_post",
+        "parameters": [
+          {
+            "name": "dry_run",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Check the change without saving it",
+              "default": false,
+              "title": "Dry Run"
+            },
+            "description": "Check the change without saving it"
+          },
+          {
+            "name": "if-match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The drawer's ETag, from GET /api/drawer. Not needed for a dry run.",
+              "title": "If-Match"
+            },
+            "description": "The drawer's ETag, from GET /api/drawer. Not needed for a dry run."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Change"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "423": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Locked"
+          },
+          "428": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Precondition Required"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        }
+      }
+    },
+    "/api/suggest": {
+      "post": {
+        "summary": "Suggest Spots",
+        "description": "Ranked places for a new bin (`size`, `usage`, `category`) or an existing one\n(`move`), best first: the top 5, `top` of them, or `all`. `all` lists every valid\nspot, which is how the app shows where a bin can go while placing it by hand.",
+        "operationId": "suggest_spots_api_suggest_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SuggestRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Suggestions"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Unsupported Media Type",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "423": {
+            "description": "Locked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/validate": {
+      "post": {
+        "summary": "Validate Document",
+        "description": "Check a document against the schema and the layout rules. Nothing is saved.",
+        "operationId": "validate_document_api_validate_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "title": "Document",
+                "description": "A whole drawer.json"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Validation"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AddBin": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "category": {
+            "type": "string",
+            "title": "Category"
+          },
+          "size": {
+            "$ref": "#/components/schemas/Size"
+          },
+          "usage": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Usage",
+            "description": "Usage tier; null only for an empty spare"
+          },
+          "short_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Short Name",
+            "description": "About 15 characters; defaults to the start of the name"
+          },
+          "contents": {
+            "type": "string",
+            "title": "Contents",
+            "default": ""
+          },
+          "compartments": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Compartments"
+          },
+          "keywords": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Keywords",
+            "default": []
+          },
+          "notes": {
+            "type": "string",
+            "title": "Notes",
+            "default": ""
+          },
+          "code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code",
+            "description": "Defaults to the next free code"
+          },
+          "placement": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlacementIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "slide_under": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Slide Under",
+            "description": "A top bin with the same footprint to slide under"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "category",
+          "size",
+          "usage"
+        ],
+        "title": "AddBin"
+      },
+      "ApiError": {
+        "properties": {
+          "error": {
+            "type": "string",
+            "enum": [
+              "not_found",
+              "stale",
+              "bad_input",
+              "invalid",
+              "blocked",
+              "read_only",
+              "unavailable",
+              "precondition_required",
+              "unsupported_media_type",
+              "save_failed"
+            ],
+            "title": "Error"
+          },
+          "detail": {
+            "type": "string",
+            "title": "Detail"
+          },
+          "issues": {
+            "items": {
+              "$ref": "#/components/schemas/Issue"
+            },
+            "type": "array",
+            "title": "Issues",
+            "description": "invalid, read_only and bad_input",
+            "default": []
+          },
+          "lift": {
+            "items": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "type": "array",
+            "title": "Lift",
+            "description": "blocked: what to lift first",
+            "default": []
+          },
+          "etag": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Etag",
+            "description": "stale: the current ETag"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DrawerStatus"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "unavailable"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "error",
+          "detail"
+        ],
+        "title": "ApiError",
+        "description": "Every error the API sends, apart from 404 for an unknown path."
+      },
+      "Bin": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "short_name": {
+            "type": "string",
+            "title": "Short Name",
+            "default": ""
+          },
+          "contents": {
+            "type": "string",
+            "title": "Contents",
+            "default": ""
+          },
+          "category": {
+            "type": "string",
+            "title": "Category"
+          },
+          "usage": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Usage",
+            "description": "Usage tier; null only for empty spares"
+          },
+          "size": {
+            "$ref": "#/components/schemas/Size"
+          },
+          "compartments": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Compartments"
+          },
+          "keywords": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Keywords",
+            "default": []
+          },
+          "placement": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Placement"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null when the bin has no home yet"
+          },
+          "notes": {
+            "type": "string",
+            "title": "Notes",
+            "default": ""
+          },
+          "previous_codes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Previous Codes",
+            "default": []
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "code",
+          "name",
+          "category",
+          "size",
+          "placement"
+        ],
+        "title": "Bin"
+      },
+      "BinUpdate": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Leave out to keep the current value."
+          },
+          "short_name": {
+            "type": "string",
+            "title": "Short Name",
+            "description": "Leave out to keep the current value."
+          },
+          "contents": {
+            "type": "string",
+            "title": "Contents",
+            "description": "Leave out to keep the current value."
+          },
+          "keywords": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Keywords",
+            "description": "Leave out to keep the current value."
+          },
+          "compartments": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Compartments",
+            "description": "Leave out to keep the current value."
+          },
+          "usage": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Usage",
+            "description": "Leave out to keep the current value."
+          },
+          "notes": {
+            "type": "string",
+            "title": "Notes",
+            "description": "Leave out to keep the current value."
+          },
+          "category": {
+            "type": "string",
+            "title": "Category",
+            "description": "Leave out to keep the current value."
+          },
+          "size": {
+            "$ref": "#/components/schemas/Size",
+            "description": "Leave out to keep the current value."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "BinUpdate",
+        "description": "Only the fields to change. A new category gives the bin a new code."
+      },
+      "Category": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "The letter codes start with, e.g. W"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "fill": {
+            "type": "string",
+            "title": "Fill",
+            "description": "Background colour, e.g. #ffd9b3"
+          },
+          "ink": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ink",
+            "description": "Text and outline colour"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "fill"
+        ],
+        "title": "Category"
+      },
+      "Change": {
+        "properties": {
+          "dry_run": {
+            "type": "boolean",
+            "title": "Dry Run"
+          },
+          "saved": {
+            "type": "boolean",
+            "title": "Saved",
+            "description": "false for a dry run, or a change that changed nothing"
+          },
+          "summary": {
+            "type": "string",
+            "title": "Summary",
+            "description": "The change log line, e.g. \"moved X4 to col 10, ...\""
+          },
+          "steps": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Steps",
+            "description": "What to do in the real drawer"
+          },
+          "renamed": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Renamed",
+            "description": "Old code to new code"
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/components/schemas/Issue"
+            },
+            "type": "array",
+            "title": "Warnings"
+          },
+          "etag": {
+            "type": "string",
+            "title": "Etag",
+            "description": "The drawer's ETag afterwards"
+          },
+          "code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code",
+            "description": "The bin's code afterwards; null for renumber, delete"
+          },
+          "bin": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Bin"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The bin afterwards; null for renumber, delete"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "dry_run",
+          "saved",
+          "summary",
+          "steps",
+          "renamed",
+          "warnings",
+          "etag",
+          "code",
+          "bin"
+        ],
+        "title": "Change"
+      },
+      "Counts": {
+        "properties": {
+          "bins": {
+            "type": "integer",
+            "title": "Bins"
+          },
+          "placed": {
+            "type": "integer",
+            "title": "Placed"
+          },
+          "unplaced": {
+            "type": "integer",
+            "title": "Unplaced"
+          },
+          "on_top": {
+            "type": "integer",
+            "title": "On Top"
+          },
+          "buried": {
+            "type": "integer",
+            "title": "Buried"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "bins",
+          "placed",
+          "unplaced",
+          "on_top",
+          "buried"
+        ],
+        "title": "Counts"
+      },
+      "Derived": {
+        "properties": {
+          "drawer": {
+            "$ref": "#/components/schemas/DerivedDrawer"
+          },
+          "bins": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/PlacedBinFacts"
+                },
+                {
+                  "$ref": "#/components/schemas/UnplacedBinFacts"
+                }
+              ]
+            },
+            "type": "object",
+            "title": "Bins"
+          },
+          "levels": {
+            "items": {
+              "$ref": "#/components/schemas/LevelView"
+            },
+            "type": "array",
+            "title": "Levels"
+          },
+          "free_cells": {
+            "items": {
+              "prefixItems": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "integer"
+                }
+              ],
+              "type": "array",
+              "maxItems": 2,
+              "minItems": 2
+            },
+            "type": "array",
+            "title": "Free Cells",
+            "description": "[col, row] of empty floor squares"
+          },
+          "volume": {
+            "$ref": "#/components/schemas/Volume"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/Counts"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "drawer",
+          "bins",
+          "levels",
+          "free_cells",
+          "volume",
+          "counts"
+        ],
+        "title": "Derived"
+      },
+      "DerivedDrawer": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "cols": {
+            "type": "integer",
+            "title": "Cols"
+          },
+          "rows": {
+            "type": "integer",
+            "title": "Rows"
+          },
+          "levels": {
+            "type": "integer",
+            "title": "Levels"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "cols",
+          "rows",
+          "levels"
+        ],
+        "title": "DerivedDrawer"
+      },
+      "Document": {
+        "properties": {
+          "schema_version": {
+            "type": "integer",
+            "title": "Schema Version"
+          },
+          "updated": {
+            "type": "string",
+            "title": "Updated"
+          },
+          "drawers": {
+            "items": {
+              "$ref": "#/components/schemas/DrawerInfo"
+            },
+            "type": "array",
+            "title": "Drawers"
+          },
+          "categories": {
+            "items": {
+              "$ref": "#/components/schemas/Category"
+            },
+            "type": "array",
+            "title": "Categories"
+          },
+          "usage_tiers": {
+            "items": {
+              "$ref": "#/components/schemas/UsageTier"
+            },
+            "type": "array",
+            "title": "Usage Tiers"
+          },
+          "bins": {
+            "items": {
+              "$ref": "#/components/schemas/Bin"
+            },
+            "type": "array",
+            "title": "Bins"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "schema_version",
+          "updated",
+          "drawers",
+          "categories",
+          "usage_tiers",
+          "bins"
+        ],
+        "title": "Document"
+      },
+      "DrawerInfo": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "grid": {
+            "$ref": "#/components/schemas/Grid"
+          },
+          "notes": {
+            "type": "string",
+            "title": "Notes",
+            "default": ""
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "grid"
+        ],
+        "title": "DrawerInfo"
+      },
+      "DrawerStatus": {
+        "properties": {
+          "path": {
+            "type": "string",
+            "title": "Path"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "invalid",
+              "missing",
+              "unreadable"
+            ],
+            "title": "State"
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          },
+          "errors": {
+            "type": "integer",
+            "title": "Errors"
+          },
+          "warnings": {
+            "type": "integer",
+            "title": "Warnings"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Summary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "read_at": {
+            "type": "string",
+            "title": "Read At",
+            "description": "When the file was last loaded"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "path",
+          "state",
+          "detail",
+          "errors",
+          "warnings",
+          "summary",
+          "read_at"
+        ],
+        "title": "DrawerStatus"
+      },
+      "DrawerView": {
+        "properties": {
+          "etag": {
+            "type": "string",
+            "title": "Etag"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "invalid",
+              "missing",
+              "unreadable"
+            ],
+            "title": "State"
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          },
+          "read_at": {
+            "type": "string",
+            "title": "Read At"
+          },
+          "issues": {
+            "items": {
+              "$ref": "#/components/schemas/Issue"
+            },
+            "type": "array",
+            "title": "Issues"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Summary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "document": {
+            "$ref": "#/components/schemas/Document",
+            "description": "The file as it is, even when it breaks the rules"
+          },
+          "derived": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Derived"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null when the file is too broken to read"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "etag",
+          "state",
+          "detail",
+          "read_at",
+          "issues",
+          "summary",
+          "document",
+          "derived"
+        ],
+        "title": "DrawerView"
+      },
+      "Grid": {
+        "properties": {
+          "cols": {
+            "type": "integer",
+            "title": "Cols"
+          },
+          "rows": {
+            "type": "integer",
+            "title": "Rows"
+          },
+          "levels": {
+            "type": "integer",
+            "title": "Levels"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "cols",
+          "rows",
+          "levels"
+        ],
+        "title": "Grid"
+      },
+      "Health": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "ok",
+            "title": "Status"
+          },
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "drawer": {
+            "$ref": "#/components/schemas/DrawerStatus"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "status",
+          "version",
+          "drawer"
+        ],
+        "title": "Health"
+      },
+      "Issue": {
+        "properties": {
+          "level": {
+            "type": "string",
+            "enum": [
+              "error",
+              "warning"
+            ],
+            "title": "Level"
+          },
+          "code": {
+            "type": "string",
+            "title": "Code",
+            "description": "The bin or part it is about, e.g. \"W3\" or \"drawer 1\""
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "level",
+          "code",
+          "message"
+        ],
+        "title": "Issue"
+      },
+      "LevelPass": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "from": {
+            "type": "integer",
+            "title": "From",
+            "description": "The level the bin starts on"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "code",
+          "from"
+        ],
+        "title": "LevelPass"
+      },
+      "LevelView": {
+        "properties": {
+          "level": {
+            "type": "integer",
+            "title": "Level"
+          },
+          "start": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Start",
+            "description": "Bins whose base is on this level"
+          },
+          "pass": {
+            "items": {
+              "$ref": "#/components/schemas/LevelPass"
+            },
+            "type": "array",
+            "title": "Pass",
+            "description": "Taller bins passing through"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "level",
+          "start",
+          "pass"
+        ],
+        "title": "LevelView"
+      },
+      "MoveBin": {
+        "properties": {
+          "placement": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlacementIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "slide_under": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Slide Under"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "MoveBin",
+        "description": "A new placement, or a top bin to slide under: one of the two."
+      },
+      "PlacedBinFacts": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "placed": {
+            "type": "boolean",
+            "const": true,
+            "title": "Placed"
+          },
+          "col": {
+            "type": "integer",
+            "title": "Col"
+          },
+          "row": {
+            "type": "integer",
+            "title": "Row"
+          },
+          "level": {
+            "type": "integer",
+            "title": "Level"
+          },
+          "cols": {
+            "prefixItems": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "type": "array",
+            "maxItems": 2,
+            "minItems": 2,
+            "title": "Cols",
+            "description": "First and last column"
+          },
+          "rows": {
+            "prefixItems": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "type": "array",
+            "maxItems": 2,
+            "minItems": 2,
+            "title": "Rows",
+            "description": "First and last row"
+          },
+          "levels": {
+            "prefixItems": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "type": "array",
+            "maxItems": 2,
+            "minItems": 2,
+            "title": "Levels",
+            "description": "First and last level"
+          },
+          "width": {
+            "type": "integer",
+            "title": "Width",
+            "description": "As placed: a turned bin's width and depth swap"
+          },
+          "depth": {
+            "type": "integer",
+            "title": "Depth"
+          },
+          "height": {
+            "type": "integer",
+            "title": "Height"
+          },
+          "rotated": {
+            "type": "boolean",
+            "title": "Rotated"
+          },
+          "sits_on": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Sits On"
+          },
+          "carries": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Carries",
+            "description": "Bins resting directly on this one"
+          },
+          "above": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Above",
+            "description": "Bins over its squares, lowest first"
+          },
+          "below": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Below",
+            "description": "Bins under its squares, highest first"
+          },
+          "lift": {
+            "items": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "type": "array",
+            "title": "Lift",
+            "description": "What to lift to reach it, in rounds, top first"
+          },
+          "reach": {
+            "type": "string",
+            "title": "Reach",
+            "description": "The lift as a sentence, e.g. \"Lift W2, then W3\""
+          },
+          "on_top": {
+            "type": "boolean",
+            "title": "On Top"
+          },
+          "visible_cells": {
+            "items": {
+              "prefixItems": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "integer"
+                }
+              ],
+              "type": "array",
+              "maxItems": 2,
+              "minItems": 2
+            },
+            "type": "array",
+            "title": "Visible Cells",
+            "description": "[col, row] seen from above"
+          },
+          "visible": {
+            "type": "string",
+            "enum": [
+              "all",
+              "part",
+              "none"
+            ],
+            "title": "Visible"
+          },
+          "headroom": {
+            "type": "integer",
+            "title": "Headroom",
+            "description": "Free levels above it; 0 if anything is over it"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "code",
+          "placed",
+          "col",
+          "row",
+          "level",
+          "cols",
+          "rows",
+          "levels",
+          "width",
+          "depth",
+          "height",
+          "rotated",
+          "sits_on",
+          "carries",
+          "above",
+          "below",
+          "lift",
+          "reach",
+          "on_top",
+          "visible_cells",
+          "visible",
+          "headroom"
+        ],
+        "title": "PlacedBinFacts"
+      },
+      "Placement": {
+        "properties": {
+          "drawer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Drawer"
+          },
+          "col": {
+            "type": "integer",
+            "title": "Col",
+            "description": "Left-most column the bin covers"
+          },
+          "row": {
+            "type": "integer",
+            "title": "Row",
+            "description": "Front-most row the bin covers"
+          },
+          "level": {
+            "type": "integer",
+            "title": "Level",
+            "description": "Level of the bin's base; 1 is the drawer floor"
+          },
+          "rotated": {
+            "type": "boolean",
+            "title": "Rotated",
+            "description": "Turned 90 degrees, so its width runs front to back"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "col",
+          "row",
+          "level",
+          "rotated"
+        ],
+        "title": "Placement"
+      },
+      "PlacementIn": {
+        "properties": {
+          "col": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Col"
+          },
+          "row": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Row"
+          },
+          "level": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Level"
+          },
+          "rotated": {
+            "type": "boolean",
+            "title": "Rotated",
+            "default": false
+          },
+          "drawer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Drawer"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "col",
+          "row",
+          "level"
+        ],
+        "title": "PlacementIn"
+      },
+      "Size": {
+        "properties": {
+          "width": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Width"
+          },
+          "depth": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Depth"
+          },
+          "height": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Height"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "width",
+          "depth",
+          "height"
+        ],
+        "title": "Size",
+        "description": "In grid units, as measured. It doesn't change when a bin is turned."
+      },
+      "Spot": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "place",
+              "slide_under"
+            ],
+            "title": "Kind"
+          },
+          "placement": {
+            "$ref": "#/components/schemas/SpotPlacement"
+          },
+          "sits_on": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Sits On"
+          },
+          "covers": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Covers",
+            "description": "Visible bins it would cover"
+          },
+          "lifts": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lifts",
+            "description": "slide_under: the bin that goes back on top"
+          },
+          "score": {
+            "type": "number",
+            "title": "Score",
+            "description": "Lower is better"
+          },
+          "score_parts": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Score Parts"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason",
+            "description": "e.g. \"cols 9-10, rows 1-2, level 2: on top of M1 Fuses\""
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "placement",
+          "sits_on",
+          "covers",
+          "lifts",
+          "score",
+          "score_parts",
+          "reason"
+        ],
+        "title": "Spot"
+      },
+      "SpotPlacement": {
+        "properties": {
+          "col": {
+            "type": "integer",
+            "title": "Col"
+          },
+          "row": {
+            "type": "integer",
+            "title": "Row"
+          },
+          "level": {
+            "type": "integer",
+            "title": "Level"
+          },
+          "rotated": {
+            "type": "boolean",
+            "title": "Rotated"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "col",
+          "row",
+          "level",
+          "rotated"
+        ],
+        "title": "SpotPlacement"
+      },
+      "SuggestRequest": {
+        "properties": {
+          "size": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Size"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "usage": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Usage"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
+          },
+          "move": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Move"
+          },
+          "top": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Top",
+            "default": 5
+          },
+          "all": {
+            "type": "boolean",
+            "title": "All",
+            "description": "Every valid spot, best first",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "SuggestRequest",
+        "description": "A new bin's size, usage and category, or `move` with an existing bin's code."
+      },
+      "Suggestions": {
+        "properties": {
+          "spots": {
+            "items": {
+              "$ref": "#/components/schemas/Spot"
+            },
+            "type": "array",
+            "title": "Spots"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "spots"
+        ],
+        "title": "Suggestions"
+      },
+      "Summary": {
+        "properties": {
+          "bins": {
+            "type": "integer",
+            "title": "Bins"
+          },
+          "placed": {
+            "type": "integer",
+            "title": "Placed"
+          },
+          "unplaced": {
+            "type": "integer",
+            "title": "Unplaced"
+          },
+          "volume_used": {
+            "type": "integer",
+            "title": "Volume Used"
+          },
+          "volume_total": {
+            "type": "integer",
+            "title": "Volume Total"
+          },
+          "free_cells": {
+            "type": "integer",
+            "title": "Free Cells"
+          },
+          "grid": {
+            "$ref": "#/components/schemas/Grid"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "bins",
+          "placed",
+          "unplaced",
+          "volume_used",
+          "volume_total",
+          "free_cells",
+          "grid"
+        ],
+        "title": "Summary"
+      },
+      "UnplacedBinFacts": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "placed": {
+            "type": "boolean",
+            "const": false,
+            "title": "Placed"
+          },
+          "lift": {
+            "items": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "type": "array",
+            "title": "Lift"
+          },
+          "reach": {
+            "type": "string",
+            "title": "Reach"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "code",
+          "placed",
+          "lift",
+          "reach"
+        ],
+        "title": "UnplacedBinFacts"
+      },
+      "UsageTier": {
+        "properties": {
+          "tier": {
+            "type": "integer",
+            "title": "Tier"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "weight": {
+            "type": "number",
+            "title": "Weight"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "tier",
+          "name",
+          "weight"
+        ],
+        "title": "UsageTier"
+      },
+      "Validation": {
+        "properties": {
+          "valid": {
+            "type": "boolean",
+            "title": "Valid"
+          },
+          "issues": {
+            "items": {
+              "$ref": "#/components/schemas/Issue"
+            },
+            "type": "array",
+            "title": "Issues"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "valid",
+          "issues"
+        ],
+        "title": "Validation"
+      },
+      "Volume": {
+        "properties": {
+          "used": {
+            "type": "integer",
+            "title": "Used"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "used",
+          "total"
+        ],
+        "title": "Volume"
+      }
+    }
+  }
+}

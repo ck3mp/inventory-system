@@ -6,8 +6,7 @@ readme = "README.md"
 license = "MIT"
 requires-python = ">=3.12"
 authors = [{ name = "ck3mp" }]
-# Only the web app (inventory.api, inventory.cli) uses these. inventory.layout
-# stays standard library only, so Claude chats can run it from a plain checkout.
+# The web app's dependencies.
 dependencies = [
     "fastapi>=0.166.0",
     # Plain uvicorn: no uvloop/httptools needed for one user on a home network.
@@ -43,7 +42,7 @@ addopts = "-q"
 [tool.ruff]
 line-length = 100
 target-version = "py312"
-# Claude-chat helpers kept as they are until the app's print pack replaces them.
+# Old Claude-chat helpers, kept as they are until the clean-up phase deletes them.
 extend-exclude = ["tools/claude"]
 
 [tool.ruff.lint]

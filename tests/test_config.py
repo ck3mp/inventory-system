@@ -16,6 +16,8 @@ VARS = (
     "LOG_LEVEL",
     "LOG_DIR",
     "LOG_RETENTION_DAYS",
+    "BACKUP_DIR",
+    "BACKUP_RETENTION_DAYS",
 )
 
 
@@ -91,3 +93,27 @@ def test_allowed_hosts_always_include_the_local_ones():
     )
     assert parse_allowed_hosts("nas.local,*") == ("*",)
     assert parse_allowed_hosts(None) == ("*",)
+
+
+def test_backups_go_beside_the_drawer_file_without_data_dir(env):
+    env.setenv("DRAWER_FILE", "/somewhere/drawer.json")
+    cfg = Config.from_env()
+    assert cfg.backup_dir is None
+    assert cfg.backups == Path("/somewhere/backups")
+    assert cfg.backup_retention_days == 365
+
+
+def test_data_dir_holds_the_backups_and_backup_dir_wins(env):
+    env.setenv("DATA_DIR", "/data")
+    assert Config.from_env().backups == Path("/data/backups")
+    env.setenv("BACKUP_DIR", "/archive")
+    assert Config.from_env().backups == Path("/archive")
+
+
+def test_backup_retention_is_checked(env):
+    env.setenv("BACKUP_RETENTION_DAYS", "30")
+    assert Config.from_env().backup_retention_days == 30
+    for value, message in [("0", "at least 1"), ("a year", "must be an integer")]:
+        env.setenv("BACKUP_RETENTION_DAYS", value)
+        with pytest.raises(ConfigError, match=message):
+            Config.from_env()

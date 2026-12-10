@@ -1,7 +1,9 @@
 """The FastAPI app: the JSON API under /api, and the built frontend everywhere else.
 
 Run it through `inventory serve`. uvicorn's --reload mode calls `create_app()`
-with no arguments, so it reads the configuration itself.
+with no arguments, so it reads the configuration itself. Run one worker only: the
+drawer is held in memory, with one lock for writes and one set of live-update
+subscribers.
 """
 
 from __future__ import annotations
@@ -10,14 +12,15 @@ import logging
 from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
+from fastapi import FastAPI, HTTPException
+from fastapi.responses import FileResponse, HTMLResponse, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from .. import __version__
 from ..config import Config
-from .drawer import DrawerSnapshot, read_drawer
+from . import errors, routes
+from .store import DrawerStore
 
 log = logging.getLogger("api")
 
@@ -39,68 +42,26 @@ def create_app(cfg: Config | None = None) -> FastAPI:
         cfg = Config.from_env()
         setup_logging(cfg)
 
+    store = DrawerStore(cfg.drawer_file, cfg.backups, retention_days=cfg.backup_retention_days)
+
     app = FastAPI(
         title="Inventory",
         version=__version__,
         docs_url="/api/docs",
         openapi_url="/api/openapi.json",
         redoc_url=None,
+        # One schema per model, used by requests and responses alike, so the
+        # frontend's generated types have plain names.
+        separate_input_output_schemas=False,
     )
     app.state.cfg = cfg
+    app.state.store = store
     # Requests naming any other host are refused, which stops DNS rebinding.
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=list(cfg.allowed_hosts))
-    drawer_file = cfg.drawer_file
-
-    @app.get("/api/health")
-    def health() -> dict[str, Any]:
-        """The process is up. The drawer file's state is reported, but a missing
-        or invalid file doesn't make the app unhealthy: it stays up to say so."""
-        return {"status": "ok", "version": __version__, "drawer": _status(read_drawer(drawer_file))}
-
-    @app.get("/api/drawer")
-    def drawer(request: Request) -> Response:
-        snap = read_drawer(drawer_file)
-        if snap.document is None:
-            return JSONResponse(_status(snap), status_code=503)
-        etag = f'"{snap.etag}"'
-        headers = {"ETag": etag, "Cache-Control": "no-cache"}
-        if _matches(request.headers.get("if-none-match"), etag):
-            return Response(status_code=304, headers=headers)
-        body = {
-            "etag": snap.etag,
-            "state": snap.state,
-            "detail": snap.detail,
-            "issues": [_issue(i) for i in snap.issues],
-            "summary": snap.summary(),
-            "document": snap.document,
-        }
-        return JSONResponse(body, headers=headers)
-
+    errors.register(app)
+    app.include_router(routes.router)
     _mount_frontend(app, cfg.static_dir)
     return app
-
-
-def _status(snap: DrawerSnapshot) -> dict[str, Any]:
-    return {
-        "path": str(snap.path),
-        "state": snap.state,
-        "detail": snap.detail,
-        "errors": len(snap.errors),
-        "warnings": len(snap.warnings),
-        "summary": snap.summary(),
-        "read_at": snap.read_at.isoformat(timespec="seconds"),
-    }
-
-
-def _issue(i: Any) -> dict[str, str]:
-    return {"level": i.level, "code": i.code, "message": i.message}
-
-
-def _matches(if_none_match: str | None, etag: str) -> bool:
-    if not if_none_match:
-        return False
-    tags = [t.strip().removeprefix("W/") for t in if_none_match.split(",")]
-    return "*" in tags or etag in tags
 
 
 class _ImmutableStatic(StaticFiles):

@@ -5,7 +5,8 @@
 #
 # Put this file in a directory with a data/ subdirectory holding drawer.json.
 # The app runs as the NAS account in `user:` below, so data/ and drawer.json
-# belong to the same account you use over SMB and both of you can edit them.
+# belong to the same account you use over SMB: you can read the logs and
+# restore a backup.
 # The app also writes its daily logs to data/logs.
 # Then open http://<nas>:8420 in a browser.
 

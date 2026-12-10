@@ -1,8 +1,8 @@
 """Facts worked out from the drawer: what rests on what, what to lift to reach a bin, what
 you see from above and what each level holds.
 
-The app's API and the print pages both use this module, so "what to lift" is worked out
-in one place. The rules themselves are in validate.py.
+The app's API and the command-line tools both use this module, so "what to lift" is
+worked out in one place. The rules themselves are in validate.py.
 
 `derive(data)` returns everything as plain JSON-ready values, with 1-based columns, rows
 and levels as in drawer.json:

@@ -8,12 +8,37 @@ All notable changes to this project are recorded here. The format follows
 
 ### Added
 
+- The whole API, as the spec lists it: add, edit, move, unplace and delete bins, renumber,
+  suggest and validate, alongside the drawer and health. Changes need `If-Match` with the
+  drawer's ETag, so one made from an out-of-date page is refused (409) instead of
+  overwriting a newer edit. `?dry_run=1` checks a change without saving it. Every error
+  has the same shape, `{"error", "detail"}` plus the issues, the bins to lift or the
+  current ETag where they apply. The interactive docs are at `/api/docs`.
+- `GET /api/drawer` includes everything derived from the drawer: per bin what it sits on,
+  what's above and below it, what to lift to reach it and how much shows from above; level
+  views, free squares, volume and counts.
+- Live updates at `/api/events`: a `changed` event whenever the app changes the drawer,
+  so open pages update by themselves. The placeholder page uses it to update its totals
+  and show the last change.
+- The app keeps the drawer in memory and checks the file on every request that reads or
+  changes the drawer, and never in the background or for the health check, so an idle app
+  leaves the NAS alone. A file replaced by hand, such as a restored backup, shows on the
+  next page load. The app waits up to a second for a file caught half-written, and goes
+  read-only (423) while the file breaks the rules.
+- Backups: before every change the app makes, and whenever it notices the file was
+  replaced, the previous version is copied to `data/backups/drawer-YYYY-MM-DDTHH-MM-SS.json`.
+  They're kept for `BACKUP_RETENTION_DAYS` (365). `BACKUP_DIR` moves them.
+- One log line per change, e.g. `updated B1: usage`, and one when a replaced file is
+  picked up.
+- The frontend's API types are generated from the API's OpenAPI description
+  (`frontend/openapi.json`, `npm run api-types`). pytest and `npm run check` fail if
+  either is out of date, and CI checks the types.
 - `inventory/layout/ops.py`: every change to the drawer (add, edit, move, slide under,
   unplace, delete, renumber) as one library for the app and the command line. Each change
   works on a copy, is checked against the rules, and comes with a summary and the steps to
   do it by hand. Errors are typed and say what's in the way: `NotFound`, `Blocked` (the
   bins to lift, in order), `Invalid` (the issues) and `EditError` for bad input.
-- `inventory/layout/derive.py`: what the app and the print pages need to know about each
+- `inventory/layout/derive.py`: what the app needs to know about each
   bin (what it sits on and carries, what's above and below it, what to lift to reach it,
   how much of it shows from above, its headroom), plus level views, free cells, volume
   and counts.
@@ -29,6 +54,20 @@ All notable changes to this project are recorded here. The format follows
 
 ### Changed
 
+- A change of direction: this is a standalone app for keeping the drawer well organised,
+  and the app is the only way to change the drawer. Claude chats no longer edit
+  `drawer.json`; Claude may come back later as a client of the API, like any other. The
+  print pack is dropped. The spec adds Improve, a list of moves that would make the
+  layout better, and a clean-up phase for what's left of the chat era. The README's
+  Claude-chat section is gone, and its command-line section covers only the read-only
+  tools.
+- `GET /api/health` reports the drawer as last read and no longer checks the file, so
+  Docker's health check every 30 seconds leaves the NAS alone. The placeholder page reads
+  `GET /api/drawer`, which does check it.
+- A `503` from `GET /api/drawer` now has the shared error shape, with the file's state
+  under `status`.
+- On `docker stop`, open live-update connections end at once, so the app stops in well
+  under a second instead of waiting for them.
 - `python -m inventory.layout.edit` is a thin command line over `ops.py`. `set` takes only
   the editable fields (name, short_name, contents, keywords, compartments, usage, notes,
   category and size), checks each value, and gives the bin a new code when its category
@@ -42,12 +81,13 @@ All notable changes to this project are recorded here. The format follows
   account on a Synology NAS), so the files it writes, such as the daily logs, stay
   editable over SMB and the other way round. The README no longer says to `chown` the
   data folder to uid 1000, and explains how to check who the app runs as.
-- The docs give the real path for Claude chats:
-  `DRAWER_FILE=/Volumes/docker/inventory-system/data/drawer.json`. The switchover to the
-  NAS is done.
 
 ### Fixed
 
+- A local `docker build` after a code change could install the previous code: uv's cache
+  keys our own package on `pyproject.toml`, not on the code. The Dockerfile now rebuilds
+  the package every time. Images built by CI weren't affected, because CI starts with an
+  empty cache.
 - What to lift first now includes a bin on the far end of a long bin lying across the
   one you want. The old print pages had the same gap.
 - `model.save(atomic=True)` keeps the file's permissions (0644 for a new file), syncs it

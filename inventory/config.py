@@ -5,6 +5,9 @@ compose `environment:`/`env_file`, and a bare-metal shell. The image sets
 DATA_DIR=/data, HOST=0.0.0.0 and STATIC_DIR=/app/static; outside the image
 the defaults suit development: the checkout's data/drawer.json, localhost,
 and frontend/dist if it has been built.
+
+Backups always go somewhere: BACKUP_DIR, else DATA_DIR/backups, else a
+`backups` folder beside the drawer file.
 """
 
 from __future__ import annotations
@@ -76,6 +79,13 @@ class Config:
     log_level: str = "INFO"
     log_dir: Path | None = None  # daily log files; None disables
     log_retention_days: int = 28
+    backup_dir: Path | None = None  # None: a backups folder beside the drawer file
+    backup_retention_days: int = 365
+
+    @property
+    def backups(self) -> Path:
+        """Where dated backups of the drawer file go."""
+        return self.backup_dir or self.drawer_file.parent / "backups"
 
     @classmethod
     def from_env(cls) -> Config:
@@ -110,6 +120,17 @@ class Config:
         if log_retention_days < 1:
             raise ConfigError(f"LOG_RETENTION_DAYS must be at least 1, got {log_retention_days}")
 
+        backup_raw = _env("BACKUP_DIR")
+        if backup_raw:
+            backup_dir: Path | None = Path(backup_raw).expanduser()
+        else:
+            backup_dir = data_dir / "backups" if data_dir is not None else None
+        backup_retention_days = _env_int("BACKUP_RETENTION_DAYS", 365)
+        if backup_retention_days < 1:
+            raise ConfigError(
+                f"BACKUP_RETENTION_DAYS must be at least 1, got {backup_retention_days}"
+            )
+
         return cls(
             drawer_file=drawer_file,
             data_dir=data_dir,
@@ -120,4 +141,6 @@ class Config:
             log_level=log_level,
             log_dir=log_dir,
             log_retention_days=log_retention_days,
+            backup_dir=backup_dir,
+            backup_retention_days=backup_retention_days,
         )

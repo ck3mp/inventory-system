@@ -1,8 +1,7 @@
-"""Read drawer.json and work out what state it is in, for the API.
+"""Read drawer.json and work out what state it is in.
 
-For now the file is read on every request; it is small. Phase 4 replaces this
-with a store that watches the file, keeps it in memory, takes backups and
-handles writes.
+The store (store.py) keeps the latest snapshot in memory and reads the file
+again only when its size or time changes.
 
 States:
     ok          parsed, and the layout rules pass (warnings allowed)
@@ -24,6 +23,18 @@ from ..layout import model, validate
 
 State = Literal["ok", "invalid", "missing", "unreadable"]
 
+# What changes when the file is replaced or written: size, time and inode.
+Signature = tuple[int, int, int]
+
+
+def signature(path: Path) -> Signature | None:
+    """The file's size, modification time and inode, or None if it isn't there."""
+    try:
+        st = path.stat()
+    except FileNotFoundError:
+        return None
+    return (st.st_size, st.st_mtime_ns, st.st_ino)
+
 
 @dataclass(frozen=True)
 class DrawerSnapshot:
@@ -34,6 +45,13 @@ class DrawerSnapshot:
     document: dict[str, Any] | None = None
     issues: list[validate.Issue] = field(default_factory=list)
     detail: str | None = None  # why it is missing, unreadable or invalid
+    raw: bytes | None = field(default=None, repr=False, compare=False)  # the file as read
+    signature: Signature | None = None  # taken just before reading
+
+    @property
+    def half_written(self) -> bool:
+        """Read but not parsed: maybe caught in the middle of an in-place write."""
+        return self.state == "unreadable" and self.raw is not None
 
     @property
     def errors(self) -> list[validate.Issue]:
@@ -72,22 +90,27 @@ class DrawerSnapshot:
 
 def read_drawer(path: Path) -> DrawerSnapshot:
     now = datetime.now(UTC)
+    sig = signature(path)
     try:
         raw = path.read_bytes()
     except FileNotFoundError:
         return DrawerSnapshot(path, "missing", now, detail=f"No drawer file at {path}")
     except OSError as e:
         detail = f"Cannot read {path}: {e.strerror or e}"
-        return DrawerSnapshot(path, "unreadable", now, detail=detail)
+        return DrawerSnapshot(path, "unreadable", now, detail=detail, signature=sig)
 
     etag = hashlib.sha256(raw).hexdigest()
+
+    def unreadable(detail: str) -> DrawerSnapshot:
+        return DrawerSnapshot(path, "unreadable", now, etag, detail=detail, raw=raw, signature=sig)
+
     try:
         document = json.loads(raw.decode("utf-8"))
     except (UnicodeDecodeError, json.JSONDecodeError) as e:
-        return DrawerSnapshot(path, "unreadable", now, etag, detail=f"Not valid JSON: {e}")
+        return unreadable(f"Not valid JSON: {e}")
     if not isinstance(document, dict):
-        return DrawerSnapshot(path, "unreadable", now, etag, detail="Not a JSON object")
+        return unreadable("Not a JSON object")
 
     issues = validate.check(document)  # reports a badly shaped file, never raises
     state: State = "invalid" if any(i.level == "error" for i in issues) else "ok"
-    return DrawerSnapshot(path, state, now, etag, document, issues)
+    return DrawerSnapshot(path, state, now, etag, document, issues, raw=raw, signature=sig)

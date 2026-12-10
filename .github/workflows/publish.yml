@@ -67,10 +67,17 @@ jobs:
           # The same Node major as the image's build stage.
           node-version-file: frontend/.nvmrc
           cache: npm
-          cache-dependency-path: frontend/package-lock.json
+          cache-dependency-path: |
+            frontend/package-lock.json
+            frontend/codegen/package-lock.json
 
       - name: Install
         run: npm ci
+
+      # frontend/openapi.json is checked against the backend by pytest; this checks
+      # the generated types against it.
+      - name: API types are up to date
+        run: npm run api-types:check
 
       - name: Lint
         run: npm run lint

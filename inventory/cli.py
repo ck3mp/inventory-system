@@ -27,6 +27,10 @@ from .logfile import DailyFileHandler
 LOG_FORMAT = "%(asctime)s %(levelname)-7s %(name)-9s %(message)s"
 LOG_DATEFMT = "%Y-%m-%d %H:%M:%S"
 HEALTHCHECK_TIMEOUT_S = 4.0  # the image's HEALTHCHECK allows 5 s
+# On SIGTERM, wait this long for open requests, then close the rest. `docker stop`
+# allows 10 s. Live-update streams end at once (see api/server.py); with --reload they
+# are cut off when this runs out.
+SHUTDOWN_GRACE_S = 3
 
 TOOLS: dict[str, Callable[[list[str]], int]] = {
     "validate": validate.main,
@@ -135,11 +139,13 @@ def _serve(cfg: Config, reload: bool) -> int:
 
     from .api.app import create_app
     from .api.drawer import read_drawer
+    from .api.server import Server
 
     setup_logging(cfg)
     log = logging.getLogger("main")
     log.info("inventory-system %s", __version__)
     log.info("drawer file %s: %s", cfg.drawer_file, read_drawer(cfg.drawer_file).describe())
+    log.info("backups in %s, kept %d days", cfg.backups, cfg.backup_retention_days)
     log.info("frontend: %s", cfg.static_dir or "not built, serving the API only")
     if cfg.allowed_hosts != ("*",):
         log.info("allowed hosts: %s", ", ".join(cfg.allowed_hosts))
@@ -155,9 +161,18 @@ def _serve(cfg: Config, reload: bool) -> int:
             host=cfg.host,
             port=cfg.port,
             log_config=None,
+            timeout_graceful_shutdown=SHUTDOWN_GRACE_S,
         )
     else:
-        uvicorn.run(create_app(cfg), host=cfg.host, port=cfg.port, log_config=None)
+        app = create_app(cfg)
+        config = uvicorn.Config(
+            app,
+            host=cfg.host,
+            port=cfg.port,
+            log_config=None,
+            timeout_graceful_shutdown=SHUTDOWN_GRACE_S,
+        )
+        Server(config, on_exit=app.state.store.close).run()
     return 0
 
 
