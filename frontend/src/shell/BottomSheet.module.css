@@ -1,0 +1,87 @@
+.sheet {
+  position: fixed;
+  z-index: 15;
+  left: 0;
+  right: 0;
+  bottom: calc(var(--tabbar) + var(--safe-bottom));
+  height: 46dvh;
+  display: flex;
+  flex-direction: column;
+  padding: 0 var(--safe-right) 0 var(--safe-left);
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  background: var(--panel);
+  box-shadow: 0 -6px 30px var(--shadow-haze), 0 -1px 0 var(--line);
+  transition: height var(--gentle) var(--ease);
+  animation: rise var(--gentle) var(--ease);
+}
+
+.sheet[data-full='true'] {
+  height: calc(100dvh - var(--tabbar) - var(--safe-bottom) - var(--safe-top) - var(--space-3));
+}
+
+.sheet[data-dragging='true'] {
+  transition: none;
+}
+
+.handle {
+  flex: none;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  background: transparent;
+  touch-action: none; /* the drag moves the sheet, not the page */
+  cursor: grab;
+}
+
+.grip {
+  width: 38px;
+  height: 5px;
+  border-radius: 3px;
+  background: var(--dash);
+}
+
+.body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 var(--space-4) var(--space-6);
+}
+
+/* Turned sideways there's no room for a sheet from the bottom: it's a panel on the right. */
+@media (orientation: landscape) {
+  .sheet,
+  .sheet[data-full='true'] {
+    top: calc(var(--safe-top) + var(--space-2));
+    right: calc(var(--safe-right) + var(--space-2));
+    bottom: calc(var(--tabbar) + var(--safe-bottom) + var(--space-2));
+    left: auto;
+    width: var(--sheet-side);
+    height: auto;
+    padding: 0;
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-lift), 0 0 0 1px var(--line);
+    animation-name: slide;
+  }
+
+  .handle {
+    display: none;
+  }
+
+  .body {
+    padding-top: var(--space-4);
+  }
+}
+
+@keyframes slide {
+  from {
+    transform: translateX(110%);
+  }
+}
+
+@keyframes rise {
+  from {
+    transform: translateY(100%);
+  }
+}

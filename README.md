@@ -15,12 +15,13 @@ categories together), points out moves that would improve the layout, and tells 
 to lift to reach any bin.
 
 **Status:** the drawer rules, the command-line tools and the web app's [API](#api) are
-done, and the app runs in Docker. The app has its design, in light and dark, on desktop
-and on the iPhone, where it can be added to the home screen. For now it shows the
-drawer's totals and categories, says when the drawer file has a problem, and updates by
-itself when the drawer changes. Still to come: a drawer map, search that tells you what
-to lift, adding and moving bins with suggestions, and a list of moves that would improve
-the layout. See [docs/SPEC.md](docs/SPEC.md) for the plan.
+done, and the app runs in Docker, in light and dark, on desktop and on the iPhone, where
+it can be added to the home screen. It shows the drawer map from above and level by
+level, each bin's details with what to lift to reach it, search that forgives typos, and
+a list of every bin to sort and filter. It says when the drawer file has a problem and
+updates by itself when the drawer changes. Still to come: editing bins, adding and moving
+them with suggestions, and a list of moves that would improve the layout. See
+[docs/SPEC.md](docs/SPEC.md) for the plan.
 
 ## Quick start
 
@@ -263,10 +264,12 @@ cd frontend && npm run check                # lint, type check, tests and build
 ```
 
 After changing the API, update the frontend's copy of its description and the types made
-from it, and commit both; pytest and `npm run check` fail until they match:
+from it, and commit both; pytest and `npm run check` fail until they match. The first
+command also writes the sample drawer as the API serves it, which the frontend's tests
+use, so run it after changing the rules or the sample fixture too:
 
 ```sh
-uv run python -m inventory.api.openapi      # writes frontend/openapi.json
+uv run python -m inventory.api.openapi      # writes frontend/openapi.json and src/test/sample-view.json
 cd frontend && npm run api-types            # writes frontend/src/api-types.ts
 ```
 

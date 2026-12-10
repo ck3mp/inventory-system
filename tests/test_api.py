@@ -552,3 +552,10 @@ def test_the_frontends_copy_of_the_api_description_is_up_to_date():
     assert openapi.DEFAULT_PATH.read_text(encoding="utf-8") == openapi.text(), (
         "Run `uv run python -m inventory.api.openapi`, then `npm run api-types` in frontend/."
     )
+
+
+def test_the_frontends_sample_drawer_is_up_to_date():
+    # The frontend's tests use the sample drawer as the API serves it, with real facts.
+    assert openapi.SAMPLE_VIEW_PATH.read_text(encoding="utf-8") == openapi.sample_view_text(), (
+        "Run `uv run python -m inventory.api.openapi`."
+    )

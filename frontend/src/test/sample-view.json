@@ -1,0 +1,2842 @@
+{
+ "etag": "128f88358ce269edc61ded191a54a0af8587446d305f8be5f2e6eccd9e7e7a17",
+ "state": "ok",
+ "detail": null,
+ "read_at": "2026-01-01T12:00:00+00:00",
+ "issues": [
+  {
+   "level": "warning",
+   "code": "X6",
+   "message": "no home yet (placement is null)"
+  }
+ ],
+ "summary": {
+  "bins": 36,
+  "placed": 35,
+  "unplaced": 1,
+  "volume_used": 201,
+  "volume_total": 384,
+  "free_cells": 2,
+  "grid": {
+   "cols": 12,
+   "rows": 8,
+   "levels": 4
+  }
+ },
+ "document": {
+  "schema_version": 1,
+  "updated": "2026-12-09",
+  "drawers": [
+   {
+    "id": "main",
+    "name": "Sample drawer",
+    "grid": {
+     "cols": 12,
+     "rows": 8,
+     "levels": 4
+    },
+    "notes": "Made-up test data. Cols 1-12 left to right, rows 1-8 from the front, level 1 is the floor."
+   }
+  ],
+  "categories": [
+   {
+    "id": "W",
+    "name": "Wires & cable",
+    "fill": "#ffd9b3",
+    "ink": "#b45309"
+   },
+   {
+    "id": "B",
+    "name": "Batteries",
+    "fill": "#fff0a6",
+    "ink": "#a16207"
+   },
+   {
+    "id": "U",
+    "name": "Data, USB & AV",
+    "fill": "#cfe2ff",
+    "ink": "#1d4ed8"
+   },
+   {
+    "id": "P",
+    "name": "3D printing",
+    "fill": "#e2d5ff",
+    "ink": "#6d28d9"
+   },
+   {
+    "id": "E",
+    "name": "Electronics & soldering",
+    "fill": "#cdefd0",
+    "ink": "#15803d"
+   },
+   {
+    "id": "N",
+    "name": "Networking",
+    "fill": "#c6eeea",
+    "ink": "#0f766e"
+   },
+   {
+    "id": "M",
+    "name": "Mains & chargers",
+    "fill": "#ffd3d3",
+    "ink": "#b91c1c"
+   },
+   {
+    "id": "T",
+    "name": "Tools & fixings",
+    "fill": "#e3e3e3",
+    "ink": "#4b5563"
+   },
+   {
+    "id": "X",
+    "name": "Misc",
+    "fill": "#f9d3ea",
+    "ink": "#a21caf"
+   },
+   {
+    "id": "Z",
+    "name": "Empty (spare)",
+    "fill": "#f4f4f4",
+    "ink": "#9ca3af"
+   }
+  ],
+  "usage_tiers": [
+   {
+    "tier": 1,
+    "name": "Most used",
+    "weight": 10
+   },
+   {
+    "tier": 2,
+    "name": "Regular",
+    "weight": 4
+   },
+   {
+    "tier": 3,
+    "name": "Occasional",
+    "weight": 1.5
+   },
+   {
+    "tier": 4,
+    "name": "Rarely",
+    "weight": 0.5
+   }
+  ],
+  "bins": [
+   {
+    "code": "W1",
+    "name": "Hook-up wire",
+    "short_name": "Hook-up wire",
+    "contents": "Solid-core hook-up wire in six colours",
+    "category": "W",
+    "usage": 1,
+    "size": {
+     "width": 2,
+     "depth": 2,
+     "height": 2
+    },
+    "compartments": null,
+    "keywords": [],
+    "placement": {
+     "drawer": "main",
+     "col": 1,
+     "row": 1,
+     "level": 1,
+     "rotated": false
+    },
+    "notes": "",
+    "previous_codes": []
+   },
+   {
+    "code": "W2",
+    "name": "Heat-shrink tubing",
+    "short_name": "Heat-shrink",
+    "contents": "Heat-shrink tubing in assorted sizes",
+    "category": "W",
+    "usage": 2,
+    "size": {
+     "width": 2,
+     "depth": 3,
+     "height": 1
+    },
+    "compartments": null,
+    "keywords": [],
+    "placement": {
+     "drawer": "main",
+     "col": 11,
+     "row": 3,
+     "level": 1,
+     "rotated": false
+    },
+    "notes": "",
+    "previous_codes": []
+   },
+   {
+    "code": "B1",
+    "name": "AA batteries",
+    "short_name": "AA",
+    "contents": "AA batteries, new and rechargeable",
+    "category": "B",
+    "usage": 1,
+    "size": {
+     "width": 2,
+     "depth": 2,
+     "height": 1
+    },
+    "compartments": null,
+    "keywords": [
+     "Rechargeables"
+    ],
+    "placement": {
+     "drawer": "main",
+     "col": 3,
+     "row": 1,
+     "level": 2,
+     "rotated": false
+    },
+    "notes": "",
+    "previous_codes": []
+   },
+   {
+    "code": "B2",
+    "name": "Coin cells",
+    "short_name": "Coin cells",
+    "contents": "CR2032 and other coin cells",
+    "category": "B",
+    "usage": 2,
+    "size": {
+     "width": 1,
+     "depth": 2,
+     "height": 1
+    },
+    "compartments": null,
+    "keywords": [],
+    "placement": {
+     "drawer": "main",
+     "col": 11,
+     "row": 1,
+     "level": 1,
+     "rotated": false
+    },
+    "notes": "",
+    "previous_codes": []
+   },
+   {
+    "code": "B3",
+    "name": "9V batteries",
+    "short_name": "9V",
+    "contents": "9V batteries",
+    "category": "B",
+    "usage": 3,
+    "size": {
+     "width": 2,
+     "depth": 1,
+     "height": 1
+    },
+    "compartments": null,
+    "keywords": [],
+    "placement": {
+     "drawer": "main",
+     "col": 12,
+     "row": 1,
+     "level": 1,
+     "rotated": true
+    },
+    "notes": "",
+    "previous_codes": []
+   },
+   {
+    "code": "B4",
+    "name": "AAA batteries",
+    "short_name": "AAA",
+    "contents": "AAA batteries",
+    "category": "B",
+    "usage": 2,
+    "size": {
+     "width": 2,
+     "depth": 1,
+     "height": 1
+    },
+    "compartments": null,
+    "keywords": [],
+    "placement": {
+     "drawer": "main",
+     "col": 11,
+     "row": 6,
+     "level": 1,
+     "rotated": false
+    },
+    "notes": "",
+    "previous_codes": []
+   },
+   {
+    "code": "U1",
+    "name": "USB-C cables",
+    "short_name": "USB-C cables",
+    "contents": "Short USB-C to USB-C and USB-A to USB-C cables",
+    "category": "U",
+    "usage": 2,
+    "size": {
+     "width": 2,
+     "depth": 2,
+     "height": 1
+    },
+    "compartments": null,
+    "keywords": [
+     "Type-C"
+    ],
+    "placement": {
+     "drawer": "main",
+     "col": 9,
+     "row": 3,
+     "level": 2,
+     "rotated": false
+    },
+    "notes": "",
+    "previous_codes": []
+   },
+   {
+    "code": "U2",
+    "name": "Memory cards",
+    "short_name": "Memory cards",
+    "contents": "microSD cards and a USB card reader",
+    "category": "U",
+    "usage": 4,
+    "size": {
+     "width": 2,
+     "depth": 2,
+     "height": 1
+    },
+    "compartments": null,
+    "keywords": [],
+    "placement": {
+     "drawer": "main",
+     "col": 9,
+     "row": 5,
+     "level": 1,
+     "rotated": false
+    },
+    "notes": "Due a sort-out",
+    "previous_codes": []
+   },
+   {
+    "code": "U3",
+    "name": "USB sticks",
+    "short_name": "USB sticks",
+    "contents": "USB flash drives",
+    "category": "U",
+    "usage": 1,
+    "size": {
+     "width": 2,
+     "depth": 2,
+     "height": 1
+    },
+    "compartments": null,
+    "keywords": [],
+    "placement": {
+     "drawer": "main",
+     "col": 9,
+     "row": 5,
+     "level": 2,
+     "rotated": false
+    },
+    "notes": "",
+    "previous_codes": [
+     "U4"
+    ]
+   },
+   {
+    "code": "P1",
+    "name": "Print finishing tools",
+    "short_name": "Finishing tools",
+    "contents": "Deburring tool, files and flush cutters",
+    "category": "P",
+    "usage": 2,
+    "size": {
+     "width": 3,
+     "depth": 3,
+     "height": 2
+    },
+    "compartments": null,
+    "keywords": [],
+    "placement": {
+     "drawer": "main",
+     "col": 3,
+     "row": 3,
+     "level": 1,
+     "rotated": false
+    },
+    "notes": "",
+    "previous_codes": []
+   },
+   {
+    "code": "P2",
+    "name": "Nozzles & spares",
+    "short_name": "Nozzles",
+    "contents": "Spare nozzles, PTFE tube and a needle set",
+    "category": "P",
+    "usage": 2,
+    "size": {
+     "width": 3,
+     "depth": 3,
+     "height": 1
+    },
+    "compartments": null,
+    "keywords": [],
+    "placement": {
+     "drawer": "main",
+     "col": 3,
+     "row": 3,
+     "level": 3,
+     "rotated": false
+    },
+    "notes": "",
+    "previous_codes": []
+   },
+   {
+    "code": "E1",
+    "name": "Resistor kit",
+    "short_name": "Resistors",
+    "contents": "Assorted resistors in labelled strips",
+    "category": "E",
+    "usage": 3,
+    "size": {
+     "width": 2,
+     "depth": 2,
+     "height": 1
+    },
+    "compartments": null,
+    "keywords": [],
+    "placement": {
+     "drawer": "main",
+     "col": 5,
+     "row": 1,
+     "level": 1,
+     "rotated": false
+    },
+    "notes": "",
+    "previous_codes": []
+   },
+   {
+    "code": "E2",
+    "name": "Capacitor kit",
+    "short_name": "Capacitors",
+    "contents": "Ceramic and electrolytic capacitors",
+    "category": "E",
+    "usage": 3,
+    "size": {
+     "width": 2,
+     "depth": 2,
+     "height": 1
+    },
+    "compartments": null,
+    "keywords": [],
+    "placement": {
+     "drawer": "main",
+     "col": 7,
+     "row": 1,
+     "level": 1,
+     "rotated": false
+    },
+    "notes": "",
+    "previous_codes": []
+   },
+   {
+    "code": "E3",
+    "name": "Breadboards & jumper wires",
+    "short_name": "Breadboards",
+    "contents": "Half and full-size breadboards with jumper wires",
+    "category": "E",
+    "usage": 1,
+    "size": {
+     "width": 4,
+     "depth": 2,
+     "height": 1
+    },
+    "compartments": null,
+    "keywords": [
+     "Jumper wires",
+     "Dupont leads"
+    ],
+    "placement": {
+     "drawer": "main",
+     "col": 5,
+     "row": 1,
+     "level": 2,
+     "rotated": false
+    },
+    "notes": "",
+    "previous_codes": [
+     "E5"
+    ]
+   },
+   {
+    "code": "E4",
+    "name": "Soldering iron & solder",
+    "short_name": "Soldering iron",
+    "contents": "Soldering iron, stand and solder",
+    "category": "E",
+    "usage": 2,
+    "size": {
+     "width": 3,
+     "depth": 2,
+     "height": 2
+    },
+    "compartments": null,
+    "keywords": [],
+    "placement": {
+     "drawer": "main",
+     "col": 6,
+     "row": 5,
+     "level": 1,
+     "rotated": false
+    },
+    "notes": "",
+    "previous_codes": []
+   },
+   {
+    "code": "E5",
+    "name": "Helping hands",
+    "short_name": "Helping hands",
+    "contents": "Helping hands with magnifier",
+    "category": "E",
+    "usage": 3,
+    "size": {
+     "width": 3,
+     "depth": 2,
+     "height": 2
+    },
+    "compartments": null,
+    "keywords": [],
+    "placement": {
+     "drawer": "main",
+     "col": 6,
+     "row": 7,
+     "level": 2,
+     "rotated": false
+    },
+    "notes": "",
+    "previous_codes": []
+   },
+   {
+    "code": "E6",
+    "name": "Header pins",
+    "short_name": "Header pins",
+    "contents": "Male and female header pins",
+    "category": "E",
+    "usage": 3,
+    "size": {
+     "width": 1,
+     "depth": 1,
+     "height": 1
+    },
+    "compartments": null,
+    "keywords": [],
+    "placement": {
+     "drawer": "main",
+     "col": 12,
+     "row": 8,
+     "level": 1,
+     "rotated": false
+    },
+    "notes": "",
+    "previous_codes": []
+   },
+   {
+    "code": "N1",
+    "name": "Patch cables",
+    "short_name": "Patch cables",
+    "contents": "Short Cat6 patch cables",
+    "category": "N",
+    "usage": 3,
+    "size": {
+     "width": 2,
+     "depth": 2,
+     "height": 1
+    },
+    "compartments": null,
+    "keywords": [],
+    "placement": {
+     "drawer": "main",
+     "col": 6,
+     "row": 3,
+     "level": 1,
+     "rotated": false
+    },
+    "notes": "",
+    "previous_codes": []
+   },
+   {
+    "code": "N2",
+    "name": "RJ45 crimper",
+    "short_name": "Crimper",
+    "contents": "RJ45 crimping tool and stripper",
+    "category": "N",
+    "usage": 2,
+    "size": {
+     "width": 2,
+     "depth": 2,
+     "height": 1
+    },
+    "compartments": null,
+    "keywords": [],
+    "placement": {
+     "drawer": "main",
+     "col": 6,
+     "row": 3,
+     "level": 2,
+     "rotated": false
+    },
+    "notes": "",
+    "previous_codes": []
+   },
+   {
+    "code": "N3",
+    "name": "Network tester",
+    "short_name": "Tester",
+    "contents": "Cable tester and punch-down tool",
+    "category": "N",
+    "usage": 4,
+    "size": {
+     "width": 3,
+     "depth": 2,
+     "height": 1
+    },
+    "compartments": null,
+    "keywords": [],
+    "placement": {
+     "drawer": "main",
+     "col": 6,
+     "row": 7,
+     "level": 1,
+     "rotated": false
+    },
+    "notes": "",
+    "previous_codes": []
+   },
+   {
+    "code": "N4",
+    "name": "RJ45 plugs",
+    "short_name": "RJ45 plugs",
+    "contents": "Pass-through RJ45 plugs and boots",
+    "category": "N",
+    "usage": 3,
+    "size": {
+     "width": 1,
+     "depth": 1,
+     "height": 1
+    },
+    "compartments": null,
+    "keywords": [],
+    "placement": {
+     "drawer": "main",
+     "col": 11,
+     "row": 8,
+     "level": 1,
+     "rotated": false
+    },
+    "notes": "",
+    "previous_codes": []
+   },
+   {
+    "code": "M1",
+    "name": "Fuses & plug tops",
+    "short_name": "Fuses",
+    "contents": "Spare plug-top fuses and rewireable plugs",
+    "category": "M",
+    "usage": 4,
+    "size": {
+     "width": 2,
+     "depth": 4,
+     "height": 1
+    },
+    "compartments": null,
+    "keywords": [],
+    "placement": {
+     "drawer": "main",
+     "col": 9,
+     "row": 1,
+     "level": 1,
+     "rotated": false
+    },
+    "notes": "",
+    "previous_codes": []
+   },
+   {
+    "code": "M2",
+    "name": "Power bricks",
+    "short_name": "Power bricks",
+    "contents": "Laptop and monitor power supplies",
+    "category": "M",
+    "usage": 4,
+    "size": {
+     "width": 2,
+     "depth": 3,
+     "height": 2
+    },
+    "compartments": null,
+    "keywords": [],
+    "placement": {
+     "drawer": "main",
+     "col": 1,
+     "row": 6,
+     "level": 1,
+     "rotated": false
+    },
+    "notes": "",
+    "previous_codes": []
+   },
+   {
+    "code": "M3",
+    "name": "UK plug adapters",
+    "short_name": "Plug adapters",
+    "contents": "Three-way and fused plug adapters",
+    "category": "M",
+    "usage": 4,
+    "size": {
+     "width": 2,
+     "depth": 3,
+     "height": 1
+    },
+    "compartments": null,
+    "keywords": [],
+    "placement": {
+     "drawer": "main",
+     "col": 1,
+     "row": 6,
+     "level": 3,
+     "rotated": false
+    },
+    "notes": "",
+    "previous_codes": []
+   },
+   {
+    "code": "M4",
+    "name": "Travel adapters",
+    "short_name": "Travel adapters",
+    "contents": "Travel adapters for EU and US sockets",
+    "category": "M",
+    "usage": 3,
+    "size": {
+     "width": 2,
+     "depth": 3,
+     "height": 1
+    },
+    "compartments": null,
+    "keywords": [],
+    "placement": {
+     "drawer": "main",
+     "col": 1,
+     "row": 6,
+     "level": 4,
+     "rotated": false
+    },
+    "notes": "",
+    "previous_codes": []
+   },
+   {
+    "code": "T1",
+    "name": "Precision screwdrivers",
+    "short_name": "Screwdrivers",
+    "contents": "Precision screwdriver set with spare bits",
+    "category": "T",
+    "usage": 1,
+    "size": {
+     "width": 2,
+     "depth": 2,
+     "height": 1
+    },
+    "compartments": null,
+    "keywords": [
+     "Torx",
+     "Phillips"
+    ],
+    "placement": {
+     "drawer": "main",
+     "col": 1,
+     "row": 3,
+     "level": 1,
+     "rotated": false
+    },
+    "notes": "",
+    "previous_codes": []
+   },
+   {
+    "code": "T3",
+    "name": "Bolts, nuts & washers",
+    "short_name": "Bolts & nuts",
+    "contents": "M3 to M8 bolts, nuts and washers",
+    "category": "T",
+    "usage": 3,
+    "size": {
+     "width": 3,
+     "depth": 3,
+     "height": 1
+    },
+    "compartments": null,
+    "keywords": [],
+    "placement": {
+     "drawer": "main",
+     "col": 3,
+     "row": 6,
+     "level": 1,
+     "rotated": false
+    },
+    "notes": "",
+    "previous_codes": []
+   },
+   {
+    "code": "T4",
+    "name": "Glue gun",
+    "short_name": "Glue gun",
+    "contents": "Hot glue gun",
+    "category": "T",
+    "usage": 3,
+    "size": {
+     "width": 3,
+     "depth": 3,
+     "height": 2
+    },
+    "compartments": null,
+    "keywords": [],
+    "placement": {
+     "drawer": "main",
+     "col": 3,
+     "row": 6,
+     "level": 2,
+     "rotated": false
+    },
+    "notes": "",
+    "previous_codes": []
+   },
+   {
+    "code": "X1",
+    "name": "Glue sticks",
+    "short_name": "Glue sticks",
+    "contents": "Hot glue sticks",
+    "category": "X",
+    "usage": 3,
+    "size": {
+     "width": 1,
+     "depth": 2,
+     "height": 2
+    },
+    "compartments": null,
+    "keywords": [],
+    "placement": {
+     "drawer": "main",
+     "col": 8,
+     "row": 3,
+     "level": 1,
+     "rotated": false
+    },
+    "notes": "Could share a bin with the glue gun",
+    "previous_codes": []
+   },
+   {
+    "code": "X2",
+    "name": "Cable ties",
+    "short_name": "Cable ties",
+    "contents": "Cable ties and hook-and-loop straps",
+    "category": "X",
+    "usage": 4,
+    "size": {
+     "width": 2,
+     "depth": 2,
+     "height": 1
+    },
+    "compartments": null,
+    "keywords": [],
+    "placement": {
+     "drawer": "main",
+     "col": 9,
+     "row": 7,
+     "level": 1,
+     "rotated": false
+    },
+    "notes": "",
+    "previous_codes": []
+   },
+   {
+    "code": "X3",
+    "name": "Magnets",
+    "short_name": "Magnets",
+    "contents": "Neodymium magnets in assorted sizes",
+    "category": "X",
+    "usage": 4,
+    "size": {
+     "width": 2,
+     "depth": 2,
+     "height": 1
+    },
+    "compartments": null,
+    "keywords": [],
+    "placement": {
+     "drawer": "main",
+     "col": 9,
+     "row": 7,
+     "level": 2,
+     "rotated": false
+    },
+    "notes": "",
+    "previous_codes": []
+   },
+   {
+    "code": "X4",
+    "name": "Rubber feet",
+    "short_name": "Rubber feet",
+    "contents": "Self-adhesive rubber feet",
+    "category": "X",
+    "usage": 4,
+    "size": {
+     "width": 1,
+     "depth": 1,
+     "height": 1
+    },
+    "compartments": null,
+    "keywords": [],
+    "placement": {
+     "drawer": "main",
+     "col": 11,
+     "row": 7,
+     "level": 1,
+     "rotated": false
+    },
+    "notes": "",
+    "previous_codes": []
+   },
+   {
+    "code": "X5",
+    "name": "Cable labels",
+    "short_name": "Labels",
+    "contents": "Self-laminating cable labels",
+    "category": "X",
+    "usage": 3,
+    "size": {
+     "width": 1,
+     "depth": 1,
+     "height": 1
+    },
+    "compartments": null,
+    "keywords": [],
+    "placement": {
+     "drawer": "main",
+     "col": 12,
+     "row": 7,
+     "level": 2,
+     "rotated": false
+    },
+    "notes": "",
+    "previous_codes": []
+   },
+   {
+    "code": "X6",
+    "name": "Label maker tape",
+    "short_name": "Label tape",
+    "contents": "Spare label maker cassettes",
+    "category": "X",
+    "usage": 4,
+    "size": {
+     "width": 1,
+     "depth": 2,
+     "height": 1
+    },
+    "compartments": null,
+    "keywords": [],
+    "placement": null,
+    "notes": "",
+    "previous_codes": []
+   },
+   {
+    "code": "Z1",
+    "name": "Empty",
+    "short_name": "Empty",
+    "contents": "Empty bin, parked as a spare",
+    "category": "Z",
+    "usage": null,
+    "size": {
+     "width": 2,
+     "depth": 2,
+     "height": 1
+    },
+    "compartments": null,
+    "keywords": [],
+    "placement": {
+     "drawer": "main",
+     "col": 3,
+     "row": 1,
+     "level": 1,
+     "rotated": false
+    },
+    "notes": "",
+    "previous_codes": []
+   },
+   {
+    "code": "Z2",
+    "name": "Empty",
+    "short_name": "Empty",
+    "contents": "Empty bin, parked as a spare",
+    "category": "Z",
+    "usage": null,
+    "size": {
+     "width": 1,
+     "depth": 1,
+     "height": 1
+    },
+    "compartments": null,
+    "keywords": [],
+    "placement": {
+     "drawer": "main",
+     "col": 12,
+     "row": 7,
+     "level": 1,
+     "rotated": false
+    },
+    "notes": "",
+    "previous_codes": []
+   }
+  ]
+ },
+ "derived": {
+  "drawer": {
+   "id": "main",
+   "name": "Sample drawer",
+   "cols": 12,
+   "rows": 8,
+   "levels": 4
+  },
+  "bins": {
+   "W1": {
+    "code": "W1",
+    "placed": true,
+    "col": 1,
+    "row": 1,
+    "level": 1,
+    "cols": [
+     1,
+     2
+    ],
+    "rows": [
+     1,
+     2
+    ],
+    "levels": [
+     1,
+     2
+    ],
+    "width": 2,
+    "depth": 2,
+    "height": 2,
+    "rotated": false,
+    "sits_on": [],
+    "carries": [],
+    "above": [],
+    "below": [],
+    "lift": [],
+    "reach": "On top",
+    "on_top": true,
+    "visible_cells": [
+     [
+      1,
+      1
+     ],
+     [
+      1,
+      2
+     ],
+     [
+      2,
+      1
+     ],
+     [
+      2,
+      2
+     ]
+    ],
+    "visible": "all",
+    "headroom": 2
+   },
+   "W2": {
+    "code": "W2",
+    "placed": true,
+    "col": 11,
+    "row": 3,
+    "level": 1,
+    "cols": [
+     11,
+     12
+    ],
+    "rows": [
+     3,
+     5
+    ],
+    "levels": [
+     1,
+     1
+    ],
+    "width": 2,
+    "depth": 3,
+    "height": 1,
+    "rotated": false,
+    "sits_on": [],
+    "carries": [],
+    "above": [],
+    "below": [],
+    "lift": [],
+    "reach": "On top",
+    "on_top": true,
+    "visible_cells": [
+     [
+      11,
+      3
+     ],
+     [
+      11,
+      4
+     ],
+     [
+      11,
+      5
+     ],
+     [
+      12,
+      3
+     ],
+     [
+      12,
+      4
+     ],
+     [
+      12,
+      5
+     ]
+    ],
+    "visible": "all",
+    "headroom": 3
+   },
+   "B1": {
+    "code": "B1",
+    "placed": true,
+    "col": 3,
+    "row": 1,
+    "level": 2,
+    "cols": [
+     3,
+     4
+    ],
+    "rows": [
+     1,
+     2
+    ],
+    "levels": [
+     2,
+     2
+    ],
+    "width": 2,
+    "depth": 2,
+    "height": 1,
+    "rotated": false,
+    "sits_on": [
+     "Z1"
+    ],
+    "carries": [],
+    "above": [],
+    "below": [
+     "Z1"
+    ],
+    "lift": [],
+    "reach": "On top",
+    "on_top": true,
+    "visible_cells": [
+     [
+      3,
+      1
+     ],
+     [
+      3,
+      2
+     ],
+     [
+      4,
+      1
+     ],
+     [
+      4,
+      2
+     ]
+    ],
+    "visible": "all",
+    "headroom": 2
+   },
+   "B2": {
+    "code": "B2",
+    "placed": true,
+    "col": 11,
+    "row": 1,
+    "level": 1,
+    "cols": [
+     11,
+     11
+    ],
+    "rows": [
+     1,
+     2
+    ],
+    "levels": [
+     1,
+     1
+    ],
+    "width": 1,
+    "depth": 2,
+    "height": 1,
+    "rotated": false,
+    "sits_on": [],
+    "carries": [],
+    "above": [],
+    "below": [],
+    "lift": [],
+    "reach": "On top",
+    "on_top": true,
+    "visible_cells": [
+     [
+      11,
+      1
+     ],
+     [
+      11,
+      2
+     ]
+    ],
+    "visible": "all",
+    "headroom": 3
+   },
+   "B3": {
+    "code": "B3",
+    "placed": true,
+    "col": 12,
+    "row": 1,
+    "level": 1,
+    "cols": [
+     12,
+     12
+    ],
+    "rows": [
+     1,
+     2
+    ],
+    "levels": [
+     1,
+     1
+    ],
+    "width": 1,
+    "depth": 2,
+    "height": 1,
+    "rotated": true,
+    "sits_on": [],
+    "carries": [],
+    "above": [],
+    "below": [],
+    "lift": [],
+    "reach": "On top",
+    "on_top": true,
+    "visible_cells": [
+     [
+      12,
+      1
+     ],
+     [
+      12,
+      2
+     ]
+    ],
+    "visible": "all",
+    "headroom": 3
+   },
+   "B4": {
+    "code": "B4",
+    "placed": true,
+    "col": 11,
+    "row": 6,
+    "level": 1,
+    "cols": [
+     11,
+     12
+    ],
+    "rows": [
+     6,
+     6
+    ],
+    "levels": [
+     1,
+     1
+    ],
+    "width": 2,
+    "depth": 1,
+    "height": 1,
+    "rotated": false,
+    "sits_on": [],
+    "carries": [],
+    "above": [],
+    "below": [],
+    "lift": [],
+    "reach": "On top",
+    "on_top": true,
+    "visible_cells": [
+     [
+      11,
+      6
+     ],
+     [
+      12,
+      6
+     ]
+    ],
+    "visible": "all",
+    "headroom": 3
+   },
+   "U1": {
+    "code": "U1",
+    "placed": true,
+    "col": 9,
+    "row": 3,
+    "level": 2,
+    "cols": [
+     9,
+     10
+    ],
+    "rows": [
+     3,
+     4
+    ],
+    "levels": [
+     2,
+     2
+    ],
+    "width": 2,
+    "depth": 2,
+    "height": 1,
+    "rotated": false,
+    "sits_on": [
+     "M1"
+    ],
+    "carries": [],
+    "above": [],
+    "below": [
+     "M1"
+    ],
+    "lift": [],
+    "reach": "On top",
+    "on_top": true,
+    "visible_cells": [
+     [
+      9,
+      3
+     ],
+     [
+      9,
+      4
+     ],
+     [
+      10,
+      3
+     ],
+     [
+      10,
+      4
+     ]
+    ],
+    "visible": "all",
+    "headroom": 2
+   },
+   "U2": {
+    "code": "U2",
+    "placed": true,
+    "col": 9,
+    "row": 5,
+    "level": 1,
+    "cols": [
+     9,
+     10
+    ],
+    "rows": [
+     5,
+     6
+    ],
+    "levels": [
+     1,
+     1
+    ],
+    "width": 2,
+    "depth": 2,
+    "height": 1,
+    "rotated": false,
+    "sits_on": [],
+    "carries": [
+     "U3"
+    ],
+    "above": [
+     "U3"
+    ],
+    "below": [],
+    "lift": [
+     [
+      "U3"
+     ]
+    ],
+    "reach": "Lift U3",
+    "on_top": false,
+    "visible_cells": [],
+    "visible": "none",
+    "headroom": 0
+   },
+   "U3": {
+    "code": "U3",
+    "placed": true,
+    "col": 9,
+    "row": 5,
+    "level": 2,
+    "cols": [
+     9,
+     10
+    ],
+    "rows": [
+     5,
+     6
+    ],
+    "levels": [
+     2,
+     2
+    ],
+    "width": 2,
+    "depth": 2,
+    "height": 1,
+    "rotated": false,
+    "sits_on": [
+     "U2"
+    ],
+    "carries": [],
+    "above": [],
+    "below": [
+     "U2"
+    ],
+    "lift": [],
+    "reach": "On top",
+    "on_top": true,
+    "visible_cells": [
+     [
+      9,
+      5
+     ],
+     [
+      9,
+      6
+     ],
+     [
+      10,
+      5
+     ],
+     [
+      10,
+      6
+     ]
+    ],
+    "visible": "all",
+    "headroom": 2
+   },
+   "P1": {
+    "code": "P1",
+    "placed": true,
+    "col": 3,
+    "row": 3,
+    "level": 1,
+    "cols": [
+     3,
+     5
+    ],
+    "rows": [
+     3,
+     5
+    ],
+    "levels": [
+     1,
+     2
+    ],
+    "width": 3,
+    "depth": 3,
+    "height": 2,
+    "rotated": false,
+    "sits_on": [],
+    "carries": [
+     "P2"
+    ],
+    "above": [
+     "P2"
+    ],
+    "below": [],
+    "lift": [
+     [
+      "P2"
+     ]
+    ],
+    "reach": "Lift P2",
+    "on_top": false,
+    "visible_cells": [],
+    "visible": "none",
+    "headroom": 0
+   },
+   "P2": {
+    "code": "P2",
+    "placed": true,
+    "col": 3,
+    "row": 3,
+    "level": 3,
+    "cols": [
+     3,
+     5
+    ],
+    "rows": [
+     3,
+     5
+    ],
+    "levels": [
+     3,
+     3
+    ],
+    "width": 3,
+    "depth": 3,
+    "height": 1,
+    "rotated": false,
+    "sits_on": [
+     "P1"
+    ],
+    "carries": [],
+    "above": [],
+    "below": [
+     "P1"
+    ],
+    "lift": [],
+    "reach": "On top",
+    "on_top": true,
+    "visible_cells": [
+     [
+      3,
+      3
+     ],
+     [
+      3,
+      4
+     ],
+     [
+      3,
+      5
+     ],
+     [
+      4,
+      3
+     ],
+     [
+      4,
+      4
+     ],
+     [
+      4,
+      5
+     ],
+     [
+      5,
+      3
+     ],
+     [
+      5,
+      4
+     ],
+     [
+      5,
+      5
+     ]
+    ],
+    "visible": "all",
+    "headroom": 1
+   },
+   "E1": {
+    "code": "E1",
+    "placed": true,
+    "col": 5,
+    "row": 1,
+    "level": 1,
+    "cols": [
+     5,
+     6
+    ],
+    "rows": [
+     1,
+     2
+    ],
+    "levels": [
+     1,
+     1
+    ],
+    "width": 2,
+    "depth": 2,
+    "height": 1,
+    "rotated": false,
+    "sits_on": [],
+    "carries": [
+     "E3"
+    ],
+    "above": [
+     "E3"
+    ],
+    "below": [],
+    "lift": [
+     [
+      "E3"
+     ]
+    ],
+    "reach": "Lift E3",
+    "on_top": false,
+    "visible_cells": [],
+    "visible": "none",
+    "headroom": 0
+   },
+   "E2": {
+    "code": "E2",
+    "placed": true,
+    "col": 7,
+    "row": 1,
+    "level": 1,
+    "cols": [
+     7,
+     8
+    ],
+    "rows": [
+     1,
+     2
+    ],
+    "levels": [
+     1,
+     1
+    ],
+    "width": 2,
+    "depth": 2,
+    "height": 1,
+    "rotated": false,
+    "sits_on": [],
+    "carries": [
+     "E3"
+    ],
+    "above": [
+     "E3"
+    ],
+    "below": [],
+    "lift": [
+     [
+      "E3"
+     ]
+    ],
+    "reach": "Lift E3",
+    "on_top": false,
+    "visible_cells": [],
+    "visible": "none",
+    "headroom": 0
+   },
+   "E3": {
+    "code": "E3",
+    "placed": true,
+    "col": 5,
+    "row": 1,
+    "level": 2,
+    "cols": [
+     5,
+     8
+    ],
+    "rows": [
+     1,
+     2
+    ],
+    "levels": [
+     2,
+     2
+    ],
+    "width": 4,
+    "depth": 2,
+    "height": 1,
+    "rotated": false,
+    "sits_on": [
+     "E1",
+     "E2"
+    ],
+    "carries": [],
+    "above": [],
+    "below": [
+     "E1",
+     "E2"
+    ],
+    "lift": [],
+    "reach": "On top",
+    "on_top": true,
+    "visible_cells": [
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      2
+     ],
+     [
+      6,
+      1
+     ],
+     [
+      6,
+      2
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      7,
+      2
+     ],
+     [
+      8,
+      1
+     ],
+     [
+      8,
+      2
+     ]
+    ],
+    "visible": "all",
+    "headroom": 2
+   },
+   "E4": {
+    "code": "E4",
+    "placed": true,
+    "col": 6,
+    "row": 5,
+    "level": 1,
+    "cols": [
+     6,
+     8
+    ],
+    "rows": [
+     5,
+     6
+    ],
+    "levels": [
+     1,
+     2
+    ],
+    "width": 3,
+    "depth": 2,
+    "height": 2,
+    "rotated": false,
+    "sits_on": [],
+    "carries": [],
+    "above": [],
+    "below": [],
+    "lift": [],
+    "reach": "On top",
+    "on_top": true,
+    "visible_cells": [
+     [
+      6,
+      5
+     ],
+     [
+      6,
+      6
+     ],
+     [
+      7,
+      5
+     ],
+     [
+      7,
+      6
+     ],
+     [
+      8,
+      5
+     ],
+     [
+      8,
+      6
+     ]
+    ],
+    "visible": "all",
+    "headroom": 2
+   },
+   "E5": {
+    "code": "E5",
+    "placed": true,
+    "col": 6,
+    "row": 7,
+    "level": 2,
+    "cols": [
+     6,
+     8
+    ],
+    "rows": [
+     7,
+     8
+    ],
+    "levels": [
+     2,
+     3
+    ],
+    "width": 3,
+    "depth": 2,
+    "height": 2,
+    "rotated": false,
+    "sits_on": [
+     "N3"
+    ],
+    "carries": [],
+    "above": [],
+    "below": [
+     "N3"
+    ],
+    "lift": [],
+    "reach": "On top",
+    "on_top": true,
+    "visible_cells": [
+     [
+      6,
+      7
+     ],
+     [
+      6,
+      8
+     ],
+     [
+      7,
+      7
+     ],
+     [
+      7,
+      8
+     ],
+     [
+      8,
+      7
+     ],
+     [
+      8,
+      8
+     ]
+    ],
+    "visible": "all",
+    "headroom": 1
+   },
+   "E6": {
+    "code": "E6",
+    "placed": true,
+    "col": 12,
+    "row": 8,
+    "level": 1,
+    "cols": [
+     12,
+     12
+    ],
+    "rows": [
+     8,
+     8
+    ],
+    "levels": [
+     1,
+     1
+    ],
+    "width": 1,
+    "depth": 1,
+    "height": 1,
+    "rotated": false,
+    "sits_on": [],
+    "carries": [],
+    "above": [],
+    "below": [],
+    "lift": [],
+    "reach": "On top",
+    "on_top": true,
+    "visible_cells": [
+     [
+      12,
+      8
+     ]
+    ],
+    "visible": "all",
+    "headroom": 3
+   },
+   "N1": {
+    "code": "N1",
+    "placed": true,
+    "col": 6,
+    "row": 3,
+    "level": 1,
+    "cols": [
+     6,
+     7
+    ],
+    "rows": [
+     3,
+     4
+    ],
+    "levels": [
+     1,
+     1
+    ],
+    "width": 2,
+    "depth": 2,
+    "height": 1,
+    "rotated": false,
+    "sits_on": [],
+    "carries": [
+     "N2"
+    ],
+    "above": [
+     "N2"
+    ],
+    "below": [],
+    "lift": [
+     [
+      "N2"
+     ]
+    ],
+    "reach": "Lift N2",
+    "on_top": false,
+    "visible_cells": [],
+    "visible": "none",
+    "headroom": 0
+   },
+   "N2": {
+    "code": "N2",
+    "placed": true,
+    "col": 6,
+    "row": 3,
+    "level": 2,
+    "cols": [
+     6,
+     7
+    ],
+    "rows": [
+     3,
+     4
+    ],
+    "levels": [
+     2,
+     2
+    ],
+    "width": 2,
+    "depth": 2,
+    "height": 1,
+    "rotated": false,
+    "sits_on": [
+     "N1"
+    ],
+    "carries": [],
+    "above": [],
+    "below": [
+     "N1"
+    ],
+    "lift": [],
+    "reach": "On top",
+    "on_top": true,
+    "visible_cells": [
+     [
+      6,
+      3
+     ],
+     [
+      6,
+      4
+     ],
+     [
+      7,
+      3
+     ],
+     [
+      7,
+      4
+     ]
+    ],
+    "visible": "all",
+    "headroom": 2
+   },
+   "N3": {
+    "code": "N3",
+    "placed": true,
+    "col": 6,
+    "row": 7,
+    "level": 1,
+    "cols": [
+     6,
+     8
+    ],
+    "rows": [
+     7,
+     8
+    ],
+    "levels": [
+     1,
+     1
+    ],
+    "width": 3,
+    "depth": 2,
+    "height": 1,
+    "rotated": false,
+    "sits_on": [],
+    "carries": [
+     "E5"
+    ],
+    "above": [
+     "E5"
+    ],
+    "below": [],
+    "lift": [
+     [
+      "E5"
+     ]
+    ],
+    "reach": "Lift E5",
+    "on_top": false,
+    "visible_cells": [],
+    "visible": "none",
+    "headroom": 0
+   },
+   "N4": {
+    "code": "N4",
+    "placed": true,
+    "col": 11,
+    "row": 8,
+    "level": 1,
+    "cols": [
+     11,
+     11
+    ],
+    "rows": [
+     8,
+     8
+    ],
+    "levels": [
+     1,
+     1
+    ],
+    "width": 1,
+    "depth": 1,
+    "height": 1,
+    "rotated": false,
+    "sits_on": [],
+    "carries": [],
+    "above": [],
+    "below": [],
+    "lift": [],
+    "reach": "On top",
+    "on_top": true,
+    "visible_cells": [
+     [
+      11,
+      8
+     ]
+    ],
+    "visible": "all",
+    "headroom": 3
+   },
+   "M1": {
+    "code": "M1",
+    "placed": true,
+    "col": 9,
+    "row": 1,
+    "level": 1,
+    "cols": [
+     9,
+     10
+    ],
+    "rows": [
+     1,
+     4
+    ],
+    "levels": [
+     1,
+     1
+    ],
+    "width": 2,
+    "depth": 4,
+    "height": 1,
+    "rotated": false,
+    "sits_on": [],
+    "carries": [
+     "U1"
+    ],
+    "above": [
+     "U1"
+    ],
+    "below": [],
+    "lift": [
+     [
+      "U1"
+     ]
+    ],
+    "reach": "Lift U1",
+    "on_top": false,
+    "visible_cells": [
+     [
+      9,
+      1
+     ],
+     [
+      9,
+      2
+     ],
+     [
+      10,
+      1
+     ],
+     [
+      10,
+      2
+     ]
+    ],
+    "visible": "part",
+    "headroom": 0
+   },
+   "M2": {
+    "code": "M2",
+    "placed": true,
+    "col": 1,
+    "row": 6,
+    "level": 1,
+    "cols": [
+     1,
+     2
+    ],
+    "rows": [
+     6,
+     8
+    ],
+    "levels": [
+     1,
+     2
+    ],
+    "width": 2,
+    "depth": 3,
+    "height": 2,
+    "rotated": false,
+    "sits_on": [],
+    "carries": [
+     "M3"
+    ],
+    "above": [
+     "M3",
+     "M4"
+    ],
+    "below": [],
+    "lift": [
+     [
+      "M4"
+     ],
+     [
+      "M3"
+     ]
+    ],
+    "reach": "Lift M4, then M3",
+    "on_top": false,
+    "visible_cells": [],
+    "visible": "none",
+    "headroom": 0
+   },
+   "M3": {
+    "code": "M3",
+    "placed": true,
+    "col": 1,
+    "row": 6,
+    "level": 3,
+    "cols": [
+     1,
+     2
+    ],
+    "rows": [
+     6,
+     8
+    ],
+    "levels": [
+     3,
+     3
+    ],
+    "width": 2,
+    "depth": 3,
+    "height": 1,
+    "rotated": false,
+    "sits_on": [
+     "M2"
+    ],
+    "carries": [
+     "M4"
+    ],
+    "above": [
+     "M4"
+    ],
+    "below": [
+     "M2"
+    ],
+    "lift": [
+     [
+      "M4"
+     ]
+    ],
+    "reach": "Lift M4",
+    "on_top": false,
+    "visible_cells": [],
+    "visible": "none",
+    "headroom": 0
+   },
+   "M4": {
+    "code": "M4",
+    "placed": true,
+    "col": 1,
+    "row": 6,
+    "level": 4,
+    "cols": [
+     1,
+     2
+    ],
+    "rows": [
+     6,
+     8
+    ],
+    "levels": [
+     4,
+     4
+    ],
+    "width": 2,
+    "depth": 3,
+    "height": 1,
+    "rotated": false,
+    "sits_on": [
+     "M3"
+    ],
+    "carries": [],
+    "above": [],
+    "below": [
+     "M3",
+     "M2"
+    ],
+    "lift": [],
+    "reach": "On top",
+    "on_top": true,
+    "visible_cells": [
+     [
+      1,
+      6
+     ],
+     [
+      1,
+      7
+     ],
+     [
+      1,
+      8
+     ],
+     [
+      2,
+      6
+     ],
+     [
+      2,
+      7
+     ],
+     [
+      2,
+      8
+     ]
+    ],
+    "visible": "all",
+    "headroom": 0
+   },
+   "T1": {
+    "code": "T1",
+    "placed": true,
+    "col": 1,
+    "row": 3,
+    "level": 1,
+    "cols": [
+     1,
+     2
+    ],
+    "rows": [
+     3,
+     4
+    ],
+    "levels": [
+     1,
+     1
+    ],
+    "width": 2,
+    "depth": 2,
+    "height": 1,
+    "rotated": false,
+    "sits_on": [],
+    "carries": [],
+    "above": [],
+    "below": [],
+    "lift": [],
+    "reach": "On top",
+    "on_top": true,
+    "visible_cells": [
+     [
+      1,
+      3
+     ],
+     [
+      1,
+      4
+     ],
+     [
+      2,
+      3
+     ],
+     [
+      2,
+      4
+     ]
+    ],
+    "visible": "all",
+    "headroom": 3
+   },
+   "T3": {
+    "code": "T3",
+    "placed": true,
+    "col": 3,
+    "row": 6,
+    "level": 1,
+    "cols": [
+     3,
+     5
+    ],
+    "rows": [
+     6,
+     8
+    ],
+    "levels": [
+     1,
+     1
+    ],
+    "width": 3,
+    "depth": 3,
+    "height": 1,
+    "rotated": false,
+    "sits_on": [],
+    "carries": [
+     "T4"
+    ],
+    "above": [
+     "T4"
+    ],
+    "below": [],
+    "lift": [
+     [
+      "T4"
+     ]
+    ],
+    "reach": "Lift T4",
+    "on_top": false,
+    "visible_cells": [],
+    "visible": "none",
+    "headroom": 0
+   },
+   "T4": {
+    "code": "T4",
+    "placed": true,
+    "col": 3,
+    "row": 6,
+    "level": 2,
+    "cols": [
+     3,
+     5
+    ],
+    "rows": [
+     6,
+     8
+    ],
+    "levels": [
+     2,
+     3
+    ],
+    "width": 3,
+    "depth": 3,
+    "height": 2,
+    "rotated": false,
+    "sits_on": [
+     "T3"
+    ],
+    "carries": [],
+    "above": [],
+    "below": [
+     "T3"
+    ],
+    "lift": [],
+    "reach": "On top",
+    "on_top": true,
+    "visible_cells": [
+     [
+      3,
+      6
+     ],
+     [
+      3,
+      7
+     ],
+     [
+      3,
+      8
+     ],
+     [
+      4,
+      6
+     ],
+     [
+      4,
+      7
+     ],
+     [
+      4,
+      8
+     ],
+     [
+      5,
+      6
+     ],
+     [
+      5,
+      7
+     ],
+     [
+      5,
+      8
+     ]
+    ],
+    "visible": "all",
+    "headroom": 1
+   },
+   "X1": {
+    "code": "X1",
+    "placed": true,
+    "col": 8,
+    "row": 3,
+    "level": 1,
+    "cols": [
+     8,
+     8
+    ],
+    "rows": [
+     3,
+     4
+    ],
+    "levels": [
+     1,
+     2
+    ],
+    "width": 1,
+    "depth": 2,
+    "height": 2,
+    "rotated": false,
+    "sits_on": [],
+    "carries": [],
+    "above": [],
+    "below": [],
+    "lift": [],
+    "reach": "On top",
+    "on_top": true,
+    "visible_cells": [
+     [
+      8,
+      3
+     ],
+     [
+      8,
+      4
+     ]
+    ],
+    "visible": "all",
+    "headroom": 2
+   },
+   "X2": {
+    "code": "X2",
+    "placed": true,
+    "col": 9,
+    "row": 7,
+    "level": 1,
+    "cols": [
+     9,
+     10
+    ],
+    "rows": [
+     7,
+     8
+    ],
+    "levels": [
+     1,
+     1
+    ],
+    "width": 2,
+    "depth": 2,
+    "height": 1,
+    "rotated": false,
+    "sits_on": [],
+    "carries": [
+     "X3"
+    ],
+    "above": [
+     "X3"
+    ],
+    "below": [],
+    "lift": [
+     [
+      "X3"
+     ]
+    ],
+    "reach": "Lift X3",
+    "on_top": false,
+    "visible_cells": [],
+    "visible": "none",
+    "headroom": 0
+   },
+   "X3": {
+    "code": "X3",
+    "placed": true,
+    "col": 9,
+    "row": 7,
+    "level": 2,
+    "cols": [
+     9,
+     10
+    ],
+    "rows": [
+     7,
+     8
+    ],
+    "levels": [
+     2,
+     2
+    ],
+    "width": 2,
+    "depth": 2,
+    "height": 1,
+    "rotated": false,
+    "sits_on": [
+     "X2"
+    ],
+    "carries": [],
+    "above": [],
+    "below": [
+     "X2"
+    ],
+    "lift": [],
+    "reach": "On top",
+    "on_top": true,
+    "visible_cells": [
+     [
+      9,
+      7
+     ],
+     [
+      9,
+      8
+     ],
+     [
+      10,
+      7
+     ],
+     [
+      10,
+      8
+     ]
+    ],
+    "visible": "all",
+    "headroom": 2
+   },
+   "X4": {
+    "code": "X4",
+    "placed": true,
+    "col": 11,
+    "row": 7,
+    "level": 1,
+    "cols": [
+     11,
+     11
+    ],
+    "rows": [
+     7,
+     7
+    ],
+    "levels": [
+     1,
+     1
+    ],
+    "width": 1,
+    "depth": 1,
+    "height": 1,
+    "rotated": false,
+    "sits_on": [],
+    "carries": [],
+    "above": [],
+    "below": [],
+    "lift": [],
+    "reach": "On top",
+    "on_top": true,
+    "visible_cells": [
+     [
+      11,
+      7
+     ]
+    ],
+    "visible": "all",
+    "headroom": 3
+   },
+   "X5": {
+    "code": "X5",
+    "placed": true,
+    "col": 12,
+    "row": 7,
+    "level": 2,
+    "cols": [
+     12,
+     12
+    ],
+    "rows": [
+     7,
+     7
+    ],
+    "levels": [
+     2,
+     2
+    ],
+    "width": 1,
+    "depth": 1,
+    "height": 1,
+    "rotated": false,
+    "sits_on": [
+     "Z2"
+    ],
+    "carries": [],
+    "above": [],
+    "below": [
+     "Z2"
+    ],
+    "lift": [],
+    "reach": "On top",
+    "on_top": true,
+    "visible_cells": [
+     [
+      12,
+      7
+     ]
+    ],
+    "visible": "all",
+    "headroom": 2
+   },
+   "X6": {
+    "code": "X6",
+    "placed": false,
+    "lift": [],
+    "reach": "No home yet"
+   },
+   "Z1": {
+    "code": "Z1",
+    "placed": true,
+    "col": 3,
+    "row": 1,
+    "level": 1,
+    "cols": [
+     3,
+     4
+    ],
+    "rows": [
+     1,
+     2
+    ],
+    "levels": [
+     1,
+     1
+    ],
+    "width": 2,
+    "depth": 2,
+    "height": 1,
+    "rotated": false,
+    "sits_on": [],
+    "carries": [
+     "B1"
+    ],
+    "above": [
+     "B1"
+    ],
+    "below": [],
+    "lift": [
+     [
+      "B1"
+     ]
+    ],
+    "reach": "Lift B1",
+    "on_top": false,
+    "visible_cells": [],
+    "visible": "none",
+    "headroom": 0
+   },
+   "Z2": {
+    "code": "Z2",
+    "placed": true,
+    "col": 12,
+    "row": 7,
+    "level": 1,
+    "cols": [
+     12,
+     12
+    ],
+    "rows": [
+     7,
+     7
+    ],
+    "levels": [
+     1,
+     1
+    ],
+    "width": 1,
+    "depth": 1,
+    "height": 1,
+    "rotated": false,
+    "sits_on": [],
+    "carries": [
+     "X5"
+    ],
+    "above": [
+     "X5"
+    ],
+    "below": [],
+    "lift": [
+     [
+      "X5"
+     ]
+    ],
+    "reach": "Lift X5",
+    "on_top": false,
+    "visible_cells": [],
+    "visible": "none",
+    "headroom": 0
+   }
+  },
+  "levels": [
+   {
+    "level": 1,
+    "start": [
+     "W1",
+     "W2",
+     "B2",
+     "B3",
+     "B4",
+     "U2",
+     "P1",
+     "E1",
+     "E2",
+     "E4",
+     "E6",
+     "N1",
+     "N3",
+     "N4",
+     "M1",
+     "M2",
+     "T1",
+     "T3",
+     "X1",
+     "X2",
+     "X4",
+     "Z1",
+     "Z2"
+    ],
+    "pass": []
+   },
+   {
+    "level": 2,
+    "start": [
+     "B1",
+     "U1",
+     "U3",
+     "E3",
+     "E5",
+     "N2",
+     "T4",
+     "X3",
+     "X5"
+    ],
+    "pass": [
+     {
+      "code": "W1",
+      "from": 1
+     },
+     {
+      "code": "P1",
+      "from": 1
+     },
+     {
+      "code": "E4",
+      "from": 1
+     },
+     {
+      "code": "M2",
+      "from": 1
+     },
+     {
+      "code": "X1",
+      "from": 1
+     }
+    ]
+   },
+   {
+    "level": 3,
+    "start": [
+     "P2",
+     "M3"
+    ],
+    "pass": [
+     {
+      "code": "E5",
+      "from": 2
+     },
+     {
+      "code": "T4",
+      "from": 2
+     }
+    ]
+   },
+   {
+    "level": 4,
+    "start": [
+     "M4"
+    ],
+    "pass": []
+   }
+  ],
+  "free_cells": [
+   [
+    1,
+    5
+   ],
+   [
+    2,
+    5
+   ]
+  ],
+  "volume": {
+   "used": 201,
+   "total": 384
+  },
+  "counts": {
+   "bins": 36,
+   "placed": 35,
+   "unplaced": 1,
+   "on_top": 22,
+   "buried": 13
+  }
+ }
+}

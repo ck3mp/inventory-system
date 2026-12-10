@@ -6,15 +6,42 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-10
+
 ### Added
 
+- The drawer map, the desktop's home screen. The top view shows the drawer as you see it
+  when you open it: category colours, codes, names and what's under each bin, with a
+  partly covered bin drawn as the part you can see, free squares dashed, row and column
+  numbers and the front of the drawer at the bottom. Each level can be seen on its own
+  ("Level 2 of 4", "9 start here, 5 pass through"), with taller bins coming up from below
+  hatched and labelled "from level 1".
+- A bin's details, beside the map on desktop and in a bottom sheet on the iPhone that
+  pulls up to full height (a panel on the right when the phone is turned sideways):
+  contents, keywords, size, compartments, category, usage, notes, previous codes, where it
+  is, what it sits on, what's above it, and how to reach it step by step (lift, take out,
+  put back). Choosing a bin highlights it, marks the bins to lift first in amber and
+  outlines it when it's hidden. The chosen bin is in the address (`?bin=M2`), so a reload
+  or a bookmark keeps it. Read-only for now; editing comes in the next release.
+- Find: one search box that matches codes, previous codes, names, contents and keywords,
+  and forgives typos. On the iPhone it's the home screen, with the most used bins and the
+  categories; choosing a result opens the map zoomed in on the bin, with what to lift
+  first. On desktop it's in the top bar (⌘K or /), and the map fades the bins that don't
+  match as you type.
+- The bin list: on desktop, a table sorted by any column and filtered by on top, buried,
+  no home, category, usage and level, with the chosen bin's details beside it; on the
+  iPhone, a compact list that opens each bin on the map. The filters are in the address.
+- On the iPhone the map fits the screen width and shows codes; pinch to zoom for names,
+  or choose a bin and the map zooms to it.
+- The frontend's tests run against the sample drawer as the API serves it
+  (`frontend/src/test/sample-view.json`), written by `uv run python -m inventory.api.openapi`
+  along with the API description. pytest fails if it's out of date.
 - The app's design and frame, from the approved mock-up. On desktop and iPad: a sidebar
   (Map, Levels, Bins, Add, Improve) and a top bar with the drawer's totals. On the
   iPhone: a tab bar (Find, Map, Bins, Add), large titles, and room for the notch and the
   home indicator; it opens on Find. Light and dark themes follow the system, with darker
   category colours made from each category's ink colour. The Inter font is served by the
-  app. Until the map is built, the Map screen shows the drawer's totals and its
-  categories in their colours; the other screens say what they will do.
+  app. Add and Improve say what they will do; they come in the next release.
 - Add to Home Screen on the iPhone: a web app manifest and icons, so the app opens full
   screen like an app.
 - A banner when the server can't be reached or the drawer file is missing, unreadable or
@@ -164,5 +191,6 @@ All notable changes to this project are recorded here. The format follows
   the design and iPhone requirements, testing and the phase plan. `CLAUDE.md` and
   `README.md` were rewritten to match.
 
-[Unreleased]: https://github.com/ck3mp/inventory-system/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/ck3mp/inventory-system/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/ck3mp/inventory-system/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/ck3mp/inventory-system/releases/tag/v0.1.0

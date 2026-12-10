@@ -2,20 +2,25 @@ import { useId, type CSSProperties, type ReactNode } from 'react'
 import Icon, { type IconName } from '../Icon'
 import s from './Screen.module.css'
 
-/** A screen's frame: its title (large on the iPhone), an optional line under it, then its content. */
+/**
+ * A screen's frame: its title (large on the iPhone), an optional line under it, then its
+ * content. A compact screen keeps its title for screen readers only.
+ */
 export function Screen({
   title,
   subtitle,
+  compact = false,
   children,
 }: {
   title: string
   subtitle?: ReactNode
+  compact?: boolean
   children: ReactNode
 }) {
   const id = useId()
   return (
     <section className={s.screen} aria-labelledby={id}>
-      <header className={s.header}>
+      <header className={compact ? s.hidden : s.header}>
         <h1 id={id} className={s.title}>
           {title}
         </h1>

@@ -14,6 +14,7 @@
   --field: light-dark(#e9e9ee, #2c2c2e);
   --chip: light-dark(#efeff2, #2c2c2e);
   --chip-shine: light-dark(#f8f8fa, #38383b);
+  --thumb: light-dark(#ffffff, #636366); /* the chosen segment of a segmented control, on --chip */
   --floor: light-dark(#ececf0, #141416); /* the drawer's floor under the map */
   --line: light-dark(rgb(0 0 0 / 0.09), rgb(255 255 255 / 0.11));
   --dash: light-dark(rgb(0 0 0 / 0.24), rgb(255 255 255 / 0.3)); /* free floor squares */
@@ -67,6 +68,7 @@
   --touch: 44px; /* the smallest touch target */
   --sidebar: 240px;
   --tabbar: 49px; /* plus the home indicator's inset */
+  --sheet-side: min(22rem, 46vw); /* the bottom sheet, as a side panel on a phone turned sideways */
 
   /* Safe areas: the notch, the home indicator and the rounded corners */
   --safe-top: env(safe-area-inset-top, 0px);

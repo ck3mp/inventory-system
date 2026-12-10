@@ -1,6 +1,8 @@
 import type { RouteObject } from 'react-router'
+import BinsScreen from './screens/BinsScreen'
+import FindScreen from './screens/FindScreen'
 import MapScreen from './screens/MapScreen'
-import { AddScreen, BinsScreen, FindScreen, ImproveScreen, LevelsScreen } from './screens/Placeholders'
+import { AddScreen, ImproveScreen } from './screens/Placeholders'
 import { AppError, Home, NotFound } from './screens/Problems'
 import Shell from './shell/Shell'
 
@@ -14,7 +16,7 @@ export const routes: RouteObject[] = [
       { index: true, element: <Home /> },
       { path: 'find', element: <FindScreen /> },
       { path: 'map', element: <MapScreen /> },
-      { path: 'levels/:level?', element: <LevelsScreen /> },
+      { path: 'levels/:level?', element: <MapScreen levels /> },
       { path: 'bins', element: <BinsScreen /> },
       { path: 'add', element: <AddScreen /> },
       { path: 'improve', element: <ImproveScreen /> },
