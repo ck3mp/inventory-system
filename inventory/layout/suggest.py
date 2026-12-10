@@ -49,11 +49,9 @@ class Spot:
     parts: dict = field(default_factory=dict)
 
     def describe(self, dr: model.Drawer) -> str:
-        cols = model.span(self.col, self.col + self.w - 1)
-        rows = model.span(self.row, self.row + self.d - 1)
-        where = f"cols {cols}, rows {rows}, level {self.level}" + (
-            " (turned 90°)" if self.rotated else ""
-        )
+        cols = _span("col", self.col, self.col + self.w - 1)
+        rows = _span("row", self.row, self.row + self.d - 1)
+        where = f"{cols}, {rows}, level {self.level}" + (" (turned 90°)" if self.rotated else "")
 
         def name(c: str) -> str:
             return f"{c} {dr.bins[c]['name']}"
@@ -92,6 +90,19 @@ class Spot:
 parse_size = model.parse_size
 
 
+def _span(label: str, a: int, b: int) -> str:
+    """('col', 4, 4) -> 'col 4'; ('col', 3, 4) -> 'cols 3-4' (with an en dash)."""
+    return f"{label} {a}" if a == b else f"{label}s {a}\u2013{b}"
+
+
+def usage_weight(dr: model.Drawer, usage: int | None) -> float:
+    """A usage tier's weight in the scores; an empty spare (no usage) weighs EMPTY_WEIGHT."""
+    if usage is None or usage not in dr.tiers:
+        return EMPTY_WEIGHT
+    weight: float = dr.tiers[usage]["weight"]
+    return weight
+
+
 def suggest(
     data: dict,
     size: tuple[int, int, int],
@@ -101,6 +112,8 @@ def suggest(
     top: int = 5,
     drawer_id: str | None = None,
 ) -> list[Spot]:
+    """The `top` best spots, best first. The drawer must pass the rules, and a bin to move
+    must have nothing on top of it; otherwise ValueError says why."""
     bad = [i for i in validate.check(data) if i.level == "error"]
     if bad:
         raise ValueError("Fix the drawer data first:\n" + "\n".join(str(i) for i in bad))
@@ -110,10 +123,20 @@ def suggest(
         if rounds:
             text = derive.reach_text(rounds)
             raise ValueError(f"{move} has bins on top of it: {text[0].lower()}{text[1:]} first.")
+    return ranked(dr, size, usage, category, move)[:top]
+
+
+def ranked(
+    dr: model.Drawer,
+    size: tuple[int, int, int],
+    usage: int | None,
+    category: str | None,
+    move: str | None = None,
+) -> list[Spot]:
+    """Every valid spot, best first, without checking the drawer: suggest() does that."""
     skip = {move} if move else set()
     occ = dr.occupancy(skip=skip)
-    weights: dict[int, float] = {t: dr.tiers[t]["weight"] for t in dr.tiers}
-    w_new = weights.get(usage, EMPTY_WEIGHT) if usage else EMPTY_WEIGHT
+    w_new = usage_weight(dr, usage)
     # what you'd see from above with the moving bin gone: bins it covered count again
     top_view = dr.top_view(skip=skip)
     visible = set(top_view.values())
@@ -122,7 +145,7 @@ def suggest(
     ]
 
     def wt(c: str) -> float:
-        return weights.get(dr.bins[c].get("usage"), EMPTY_WEIGHT)
+        return usage_weight(dr, dr.bins[c].get("usage"))
 
     def apart(x: int, y: int, w: int, d: int) -> float:
         if not same_cat:
@@ -230,7 +253,7 @@ def suggest(
             )
 
     spots.sort(key=lambda s: (s.score, s.row, s.col, s.level))
-    return spots[:top]
+    return spots
 
 
 def main(argv: list[str]) -> int:

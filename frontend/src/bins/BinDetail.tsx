@@ -1,14 +1,18 @@
-import { Fragment, useId } from 'react'
+import { Fragment, useId, useState } from 'react'
 import { Link } from 'react-router'
+import { useCanEdit } from '../changes'
 import { andList, isBuried, liftSteps, shortName, usageName, whereText } from '../describe'
 import Icon from '../Icon'
 import { isPlaced, type BinInfo, type DrawerModel } from '../model'
-import { useBinLink } from '../selection'
+import { useBinLink, useSelectedBin } from '../selection'
+import BinActions from './BinActions'
 import BinBadge from './BinBadge'
+import BinEditor from './BinEditor'
 import s from './BinDetail.module.css'
 
-// Everything about one bin (F3), read-only for now: a side panel on desktop, a bottom
-// sheet on the iPhone. Codes it mentions are links that choose that bin.
+// Everything about one bin (F3): a side panel on desktop, a bottom sheet on the iPhone.
+// Codes it mentions are links that choose that bin. Edit turns it into a form whose fields
+// save as you go; the actions under it move, remove or delete the bin.
 
 function Codes({ codes, model, names = false }: { codes: string[]; model: DrawerModel; names?: boolean }) {
   const binLink = useBinLink()
@@ -39,10 +43,34 @@ export default function BinDetail({
   mapLink?: boolean
 }) {
   const id = useId()
+  const canEdit = useCanEdit()
+  const [, select] = useSelectedBin()
+  // The bin being edited, by code: choosing another bin ends editing, and a new category
+  // (a new code) carries on with it.
+  const [editing, setEditing] = useState<string | null>(null)
   const { bin } = info
   const steps = liftSteps(info)
   const facts = isPlaced(info) ? info.facts : null
   const reach = !facts ? 'No home yet' : facts.on_top ? 'On top: just lift it out' : facts.reach
+
+  // A new category changes the code before the address catches up: the old code is kept.
+  const isEditing = editing !== null && (editing === info.code || Boolean(bin.previous_codes?.includes(editing)))
+
+  if (isEditing && canEdit) {
+    return (
+      <article className={s.detail} aria-label={`Editing ${info.code}`}>
+        <BinEditor
+          info={info}
+          model={model}
+          onRenamed={(code) => {
+            setEditing(code)
+            select(code)
+          }}
+          onDone={() => setEditing(null)}
+        />
+      </article>
+    )
+  }
 
   return (
     <article className={s.detail} aria-labelledby={id}>
@@ -56,6 +84,11 @@ export default function BinDetail({
             {info.category.name} · {usageName(info)}
           </p>
         </div>
+        {canEdit && (
+          <button type="button" className={s.close} onClick={() => setEditing(info.code)} aria-label={`Edit ${info.code}`}>
+            <Icon name="edit" size={18} />
+          </button>
+        )}
         {onClose && (
           <button type="button" className={s.close} onClick={onClose} aria-label="Close">
             <Icon name="close" size={18} />
@@ -128,6 +161,8 @@ export default function BinDetail({
           <Icon name="chevron" size={16} />
         </Link>
       )}
+
+      <BinActions info={info} onDeleted={() => select(null)} />
     </article>
   )
 }

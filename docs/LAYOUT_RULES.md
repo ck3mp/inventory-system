@@ -141,9 +141,27 @@ Usage weights are set in `usage_tiers[].weight` (10, 4, 1.5, 0.5). Empty bins we
 When a bin is being moved, spots are scored as if it had already gone: bins it was
 covering count as visible, so covering them again costs points.
 
-The same scores show where the current layout could be better: a bin whose best spot
-scores lower than the spot it's in is worth moving. The app's Improve list (F9 in the
-spec) is built on that, one move at a time.
+The same scores show where the current layout could be better. `improve.py` gives the
+whole drawer a total, the sum over every placed bin of:
+
+| Part | Score |
+|---|---|
+| front | usage weight × how far the middle of the bin is from the front, in rows |
+| hidden | 8 × usage weight if anything is on top of it |
+| apart | 0.6 × distance to the nearest bin in the same category |
+| height | 0.1 × levels up (0 on the floor) |
+
+These are the parts that rank spots, counted once per bin, so covering a bin costs the
+same here as in a suggestion. For each bin with nothing on top, it tries the five best
+spots `suggest.py` offers, applies each move to a copy of the drawer, and keeps the one
+that lowers the total most. A move's gain is exactly how much the total falls. Moves
+gaining less than 1 point (`MIN_GAIN`, a rarely used bin two rows nearer the front) aren't
+worth lifting anything for and are left out. Bins with others on top aren't listed:
+they can't move until those do.
+
+The app's Improve list (F9 in the spec) shows these moves, biggest gain first, and works
+them out again after each one, because several bins can want the same spot.
+`inventory improve` prints the same list.
 
 The first layout was found with a whole-drawer optimiser: OR-Tools CP-SAT, packing
 hand-designed stacks into the 20×10 floor and minimising usage-weighted distance from the

@@ -1,6 +1,6 @@
 [project]
 name = "inventory-system"
-version = "0.2.1"
+version = "0.3.0"
 description = "Where everything is in a stacked Gridfinity drawer, and what to lift to get it."
 readme = "README.md"
 license = "MIT"

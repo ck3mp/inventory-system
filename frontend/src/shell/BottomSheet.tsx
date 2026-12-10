@@ -49,6 +49,8 @@ export default function BottomSheet({
       data-dragging={height !== null}
       aria-label={label}
       style={height !== null ? { height } : undefined}
+      // Typing in a field needs the room, above the keyboard.
+      onFocus={(e) => e.target.matches('input, textarea, select') && setFull(true)}
     >
       <button
         type="button"

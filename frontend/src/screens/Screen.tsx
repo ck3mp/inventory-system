@@ -1,5 +1,4 @@
 import { useId, type CSSProperties, type ReactNode } from 'react'
-import Icon, { type IconName } from '../Icon'
 import s from './Screen.module.css'
 
 /**
@@ -37,28 +36,6 @@ export function Card({ title, children }: { title?: string; children: ReactNode 
     <div className={s.card}>
       {title && <h2 className={s.cardTitle}>{title}</h2>}
       {children}
-    </div>
-  )
-}
-
-/** A screen that isn't built yet: what it will do. */
-export function ComingSoon({
-  icon,
-  title,
-  children,
-}: {
-  icon: IconName
-  title: string
-  children: ReactNode
-}) {
-  return (
-    <div className={s.soon}>
-      <span className={s.soonIcon}>
-        <Icon name={icon} size={22} />
-      </span>
-      <h2 className={s.cardTitle}>{title}</h2>
-      <p className={s.soonText}>{children}</p>
-      <span className={s.tag}>Coming soon</span>
     </div>
   )
 }

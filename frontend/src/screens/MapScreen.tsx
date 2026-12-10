@@ -7,7 +7,7 @@ import { gridSize, plural } from '../format'
 import Icon from '../Icon'
 import DrawerMap from '../map/DrawerMap'
 import { useIsPhone } from '../media'
-import { isPlaced, useDrawerModel, type DrawerModel } from '../model'
+import { findBin, isPlaced, useDrawerModel, type DrawerModel } from '../model'
 import { useBinSearch, useSearchQuery } from '../search'
 import { focusTile, useEscape, useSelectedBin } from '../selection'
 import BottomSheet from '../shell/BottomSheet'
@@ -167,7 +167,7 @@ export default function MapScreen({ levels = false }: { levels?: boolean }) {
     [phone, query, search],
   )
 
-  const info = selected ? model?.byCode.get(selected) : undefined
+  const info = selected && model ? findBin(model, selected) : undefined
   const close = useCallback(() => {
     select(null)
     if (selected) focusTile(selected)

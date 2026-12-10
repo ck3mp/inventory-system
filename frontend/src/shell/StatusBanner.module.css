@@ -62,3 +62,17 @@
   opacity: 0.6;
   cursor: default;
 }
+
+.more summary {
+  min-height: var(--touch);
+  display: flex;
+  align-items: center;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.issues {
+  padding-left: 1.1rem;
+  font-size: var(--text-md);
+  overflow-wrap: anywhere;
+}

@@ -30,7 +30,7 @@
   flex: none;
   width: var(--touch);
   height: var(--touch);
-  margin: -6px -8px 0 0;
+  margin: -6px -4px 0 0;
   display: grid;
   place-items: center;
   border: 0;
@@ -143,4 +143,9 @@
   min-height: var(--touch);
   font-weight: 600;
   text-decoration: none;
+}
+
+.actions {
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--line);
 }

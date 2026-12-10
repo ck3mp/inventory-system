@@ -1067,6 +1067,55 @@
         }
       }
     },
+    "/api/improve": {
+      "get": {
+        "summary": "Improve Layout",
+        "description": "Moves that would make the layout better, biggest gain first, and the drawer's total\n(lower is better) by the scoring that ranks suggestions. A move's gain is how much the\ntotal falls. Apply one with `POST /api/bins/{code}/move`, then ask again: several bins\ncan want the same spot. Bins with others on top aren't listed until those move.",
+        "operationId": "improve_layout_api_improve_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Improvement"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "423": {
+            "description": "Locked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/validate": {
       "post": {
         "summary": "Validate Document",
@@ -1989,6 +2038,99 @@
         ],
         "title": "Health"
       },
+      "ImproveMove": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "gain": {
+            "type": "number",
+            "title": "Gain",
+            "description": "How much the drawer's total falls"
+          },
+          "total": {
+            "type": "number",
+            "title": "Total",
+            "description": "The drawer's total afterwards"
+          },
+          "parts": {
+            "$ref": "#/components/schemas/ScoreParts",
+            "description": "How much each part falls; negative if it rises"
+          },
+          "why": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Why",
+            "description": "What gets better, biggest first: \"3 rows nearer the front\""
+          },
+          "spot": {
+            "$ref": "#/components/schemas/Spot"
+          },
+          "summary": {
+            "type": "string",
+            "title": "Summary",
+            "description": "The change log line the move would write"
+          },
+          "steps": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Steps",
+            "description": "What to do in the real drawer"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "code",
+          "gain",
+          "total",
+          "parts",
+          "why",
+          "spot",
+          "summary",
+          "steps"
+        ],
+        "title": "ImproveMove"
+      },
+      "Improvement": {
+        "properties": {
+          "etag": {
+            "type": "string",
+            "title": "Etag",
+            "description": "The drawer the moves are for; send it as If-Match to apply one"
+          },
+          "total": {
+            "type": "number",
+            "title": "Total",
+            "description": "The drawer's total; lower is better"
+          },
+          "parts": {
+            "$ref": "#/components/schemas/ScoreParts"
+          },
+          "moves": {
+            "items": {
+              "$ref": "#/components/schemas/ImproveMove"
+            },
+            "type": "array",
+            "title": "Moves",
+            "description": "Biggest gain first"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "etag",
+          "total",
+          "parts",
+          "moves"
+        ],
+        "title": "Improvement"
+      },
       "Issue": {
         "properties": {
           "level": {
@@ -2379,6 +2521,39 @@
           "level"
         ],
         "title": "PlacementIn"
+      },
+      "ScoreParts": {
+        "properties": {
+          "front": {
+            "type": "number",
+            "title": "Front",
+            "description": "Usage weight x distance from the front"
+          },
+          "hidden": {
+            "type": "number",
+            "title": "Hidden",
+            "description": "8 x usage weight of each bin with something on top"
+          },
+          "apart": {
+            "type": "number",
+            "title": "Apart",
+            "description": "0.6 x distance to the nearest bin in the same category"
+          },
+          "height": {
+            "type": "number",
+            "title": "Height",
+            "description": "0.1 per level up"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "front",
+          "hidden",
+          "apart",
+          "height"
+        ],
+        "title": "ScoreParts"
       },
       "Size": {
         "properties": {

@@ -47,6 +47,7 @@ uv sync                                                    # dev environment in 
 uv run inventory validate                                  # check the drawer (exit 1 on errors)
 uv run inventory suggest --size 2x2x1 --usage 2 --category U
 uv run inventory suggest --move X4
+uv run inventory improve
 uv run pytest
 
 uv run inventory serve --reload                            # backend on http://127.0.0.1:8000
@@ -60,8 +61,8 @@ Add `DRAWER_FILE=tests/fixtures/sample-drawer.json` to try them on the sample dr
 app writes to that file, so give `serve` a copy (see README, "Running from source").
 
 `inventory/layout` holds the rules and no web code: it never imports FastAPI or
-`inventory.api`. It may use libraries. The command-line tools (`validate`, `suggest`)
-only read the drawer; nothing but the app's store writes it.
+`inventory.api`. It may use libraries. The command-line tools (`validate`, `suggest`,
+`improve`) only read the drawer; nothing but the app's store writes it.
 
 ## Conventions
 - Columns run left to right from 1, rows from the front from 1, and levels from the floor
@@ -97,7 +98,8 @@ only read the drawer; nothing but the app's store writes it.
 
 ## Layout of the repo
 ```
-inventory/layout/           document (the file's structure), model, validate, derive, ops (changes), suggest
+inventory/layout/           document (the file's structure), model, validate, derive, ops (changes), suggest,
+                            improve (the drawer's score and better spots)
 inventory/api/              FastAPI app: store.py (the file in memory, backups),
                             routes.py, schemas.py (the API's models), errors.py, server.py
 inventory/cli.py            the `inventory` command: serve, healthcheck, the layout tools

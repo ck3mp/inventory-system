@@ -18,10 +18,12 @@ to lift to reach any bin.
 done, and the app runs in Docker, in light and dark, on desktop and on the iPhone, where
 it can be added to the home screen. It shows the drawer map from above and level by
 level, each bin's details with what to lift to reach it, search that forgives typos, and
-a list of every bin to sort and filter. It says when the drawer file has a problem and
-updates by itself when the drawer changes. Still to come: editing bins, adding and moving
-them with suggestions, and a list of moves that would improve the layout. See
-[docs/SPEC.md](docs/SPEC.md) for the plan.
+a list of every bin to sort and filter. Bins can be edited, added and moved, with the
+best spots suggested on the map or a spot chosen by hand, and the app says what to do in
+the real drawer. Improve lists the moves that would make the layout better, and codes can
+be renumbered front to back. It says when the drawer file has a problem (and then changes
+nothing until it's fixed), and updates by itself when the drawer changes. Still to come:
+end-to-end tests and release 1.0. See [docs/SPEC.md](docs/SPEC.md) for the plan.
 
 ## Quick start
 
@@ -93,7 +95,8 @@ runs as an unprivileged user, and has a `HEALTHCHECK` that asks the app's `/api/
   `nas.local,192.168.1.10`) to block DNS-rebinding attacks from other websites. Blank
   allows any. `localhost` always works, so the health check does too.
 - **The tools in the container.** `docker compose exec inventory inventory validate`
-  checks the live file, and `suggest` ranks places for a bin. They only read it.
+  checks the live file, `suggest` ranks places for a bin and `improve` lists better
+  spots. They only read it.
 
 There are no logins yet: keep the app on your home network. HTTPS comes with a reverse
 proxy later.
@@ -188,11 +191,13 @@ and keeps the version it replaced as a backup, so nothing is lost.
 uv run inventory validate                                   # check the drawer (exit 1 on errors)
 uv run inventory suggest --size 2x2x1 --usage 2 --category U
 uv run inventory suggest --move X4
+uv run inventory improve                                    # moves that would make the layout better
 ```
 
 `validate` checks the file against the rules. `suggest` ranks every valid spot for a new
 or moving bin: on the floor, on top of a stack, or slid under a busier bin. Busy bins go
-at the front and on top. Both only read the drawer; changes go through the app.
+at the front and on top. `improve` gives the drawer a score and lists single moves that
+would lower it, biggest gain first. They only read the drawer; changes go through the app.
 
 ## API
 
@@ -212,6 +217,7 @@ other client, such as a future Claude integration, uses it too.
 | `DELETE /api/bins/{code}` | Delete a bin |
 | `POST /api/renumber` | Renumber codes front to back |
 | `POST /api/suggest` | Ranked places for a new or moving bin |
+| `GET /api/improve` | The drawer's score and the moves that would lower it |
 | `POST /api/validate` | Check a document without saving it |
 
 Changes send JSON and an `If-Match` header with the drawer's ETag from `GET /api/drawer`,

@@ -5,8 +5,9 @@ import Icon from '../Icon'
 import s from './StatusBanner.module.css'
 
 // Says when the drawer can't be shown as normal: the server is out of reach, or the file
-// is missing, unreadable or breaks the rules. Says nothing when all is well. Listing the
-// errors (F10) comes with editing.
+// is missing, unreadable or breaks the rules (F10). Says nothing when all is well. A file
+// that breaks the rules can still be looked at, but not changed until it's fixed, so the
+// banner lists what's wrong.
 
 function Banner({
   tone,
@@ -66,11 +67,26 @@ export default function StatusBanner() {
 
   const { state, detail, issues } = data.view
   if (state !== 'invalid') return null
-  const errors = issues.filter((issue) => issue.level === 'error').length
+  const errors = issues.filter((issue) => issue.level === 'error')
   return (
     <Banner tone="warn" title="Drawer file has errors">
-      <p>{plural(errors, 'error')} found. The app stays read-only until they're fixed.</p>
+      <p>
+        {plural(errors.length, 'error')} found. You can look around, but nothing can be changed until the file is
+        fixed: restore a backup, or correct it by hand.
+      </p>
       {detail && <p className={s.detail}>{detail}</p>}
+      {errors.length > 0 && (
+        <details className={s.more} open={errors.length <= 3}>
+          <summary>{errors.length <= 3 ? 'The errors' : `Show the ${errors.length} errors`}</summary>
+          <ul className={s.issues} aria-label="Errors in the drawer file">
+            {errors.map((issue, i) => (
+              <li key={i}>
+                <b>{issue.code}</b>: {issue.message}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
     </Banner>
   )
 }

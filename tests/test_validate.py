@@ -143,3 +143,12 @@ def test_unknown_drawer_is_an_error():
     data = tiny([("A1", 1, 1, 1, 1, 1, 1)])
     data["bins"][0]["placement"]["drawer"] = "shed"
     assert [i.message for i in validate.check(data)] == ["unknown drawer 'shed'"]
+
+
+def test_only_empty_spares_may_have_no_usage():
+    data = tiny([("A1", 1, 1, 1, 1, 1, 1)])
+    data["bins"][0]["usage"] = None
+    [issue] = [i for i in validate.check(data) if i.level == "error"]
+    assert issue.message == (
+        "needs a usage, one of [1, 2, 3, 4]: only empty spares (category Z) have none"
+    )

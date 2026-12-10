@@ -1,0 +1,15 @@
+.blocked {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+.title {
+  font-size: var(--text-lg);
+  line-height: 1.25;
+  font-weight: 700;
+}
+
+.muted {
+  color: var(--sub);
+}

@@ -1,16 +1,18 @@
 import { useEffect } from 'react'
 import Icon from '../Icon'
+import type { NoticeKind } from '../notify'
 import s from './ChangeNotice.module.css'
 
 export interface Notice {
   /** Changes with every notice, so a second change restarts the timer. */
   id: number
   text: string
+  kind: NoticeKind
 }
 
 const SHOW_FOR_MS = 8000
 
-/** Says what changed when the drawer changes from another device or tab. */
+/** Says what changed: from another device or tab, or by a change made here. */
 export default function ChangeNotice({
   notice,
   onDismiss,
@@ -29,7 +31,7 @@ export default function ChangeNotice({
     <div className={s.region} role="status" aria-live="polite">
       {notice && (
         <div className={s.toast} key={notice.id}>
-          <Icon name="refresh" size={18} />
+          <Icon name={notice.kind === 'done' ? 'check' : 'refresh'} size={18} />
           <p className={s.text}>{notice.text}</p>
           <button className={s.close} onClick={onDismiss} aria-label="Dismiss">
             <Icon name="close" size={16} />

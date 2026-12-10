@@ -284,6 +284,31 @@ class Suggestions(Model):
     spots: list[Spot]
 
 
+class ScoreParts(Model):
+    front: float = Field(description="Usage weight x distance from the front")
+    hidden: float = Field(description="8 x usage weight of each bin with something on top")
+    apart: float = Field(description="0.6 x distance to the nearest bin in the same category")
+    height: float = Field(description="0.1 per level up")
+
+
+class ImproveMove(Model):
+    code: str
+    gain: float = Field(description="How much the drawer's total falls")
+    total: float = Field(description="The drawer's total afterwards")
+    parts: ScoreParts = Field(description="How much each part falls; negative if it rises")
+    why: list[str] = Field(description='What gets better, biggest first: "3 rows nearer the front"')
+    spot: Spot
+    summary: str = Field(description="The change log line the move would write")
+    steps: list[str] = Field(description="What to do in the real drawer")
+
+
+class Improvement(Model):
+    etag: str = Field(description="The drawer the moves are for; send it as If-Match to apply one")
+    total: float = Field(description="The drawer's total; lower is better")
+    parts: ScoreParts
+    moves: list[ImproveMove] = Field(description="Biggest gain first")
+
+
 class Validation(Model):
     valid: bool
     issues: list[Issue]
