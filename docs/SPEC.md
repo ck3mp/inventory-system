@@ -1,8 +1,9 @@
 # Inventory system: web app spec
 
-A web app for a stacked Gridfinity drawer. It answers "where is it and what do I lift to
-get it?", and makes adding, moving and reorganising bins quick without ever making the
-layout invalid.
+A standalone web app that keeps a stacked Gridfinity drawer well organised. It finds the
+best spot for every bin (busy bins at the front and on top, categories together), points
+out moves that would make the layout better, and answers "where is it and what do I lift
+to get it?". Every change is checked, so the layout can never become invalid.
 
 One owner, who is also the only user. The app runs in Docker on the owner's NAS, on the
 home network, and is developed on a Mac. It is used from a desktop browser and from an
@@ -13,29 +14,35 @@ iPhone: web first, but the phone must work properly.
 - One drawer, a 20 × 10 Gridfinity grid, 4 height units tall. Bins stack.
 - Bins are grouped into categories (wires, batteries, 3D printing…) and rated by how often
   they're used. Busy bins are at the front and on top.
-- The layout and the first print pack were built in Claude chats. The owner will keep
-  making changes from Claude chats as well as in the app, so both edit the same live file.
+- The layout was first worked out in Claude chats, which also produced printed maps. The
+  app replaces both: it is the only way the drawer is changed, and nothing is printed.
+  Claude may help again later, as a client of the app's API like any other (see "Later
+  ideas").
 - Read `docs/LAYOUT_RULES.md` before writing any placement code.
 
 ## Principles
 
 1. **The live `drawer.json` is the source of truth, and it is data, not code.** It lives
-   on the NAS and is never committed to git. No database in v1. History comes from dated
-   backups (see "Data, editing and history").
-2. **One implementation of the rules.** Validation, suggestions and edits live in
-   `inventory/layout/` (Python, standard library only). The backend imports them and the
-   frontend calls the backend. Rules are never re-implemented in TypeScript. Instant
-   feedback while placing a bin comes from the API's list of every valid spot (see F6).
-3. **The file can change underneath the app.** A Claude chat may edit `drawer.json` while
-   the app is running. The backend checks the file on every request (it never polls, so
-   an idle app leaves the NAS alone), reloads it when it has changed and rejects stale
-   writes using an ETag. Open pages update by themselves after the app's own changes;
-   after a chat's edit, the owner reloads the page.
-4. **Invalid layouts can't be saved.** Every write is checked against the JSON schema and
+   on the NAS and is never committed to git. A JSON document suits the job: the drawer is
+   small, it has one writer, and every change is checked against the whole drawer at
+   once. No database. History comes from dated backups (see "Data, editing and history").
+2. **The app is the only way to change the drawer.** The app's pages and any future
+   client, Claude included, go through the API, so every change is checked, backed up
+   and logged, and open pages hear about it. Nothing else writes the file.
+3. **One implementation of the rules.** Validation, suggestions and edits live in
+   `inventory/layout/`. The backend imports them and the frontend calls the backend. Rules
+   are never re-implemented in TypeScript. Instant feedback while placing a bin comes from
+   the API's list of every valid spot (see F6). `inventory/layout` holds no web code, but
+   may use libraries, e.g. a solver for a whole-drawer optimiser.
+4. **Safe against hand edits.** If the file is replaced by hand, e.g. to restore a backup,
+   the app notices on the next request that reads or changes the drawer. It never checks
+   in the background, so an idle app leaves the NAS alone. It reloads the file, backs up
+   the version it replaced and refuses stale writes using an ETag.
+5. **Invalid layouts can't be saved.** Every write is checked against the JSON schema and
    the layout rules first, and is refused with readable errors if anything fails.
-5. **Stable file format.** Save through `model.save(data, atomic=True)`: 2-space indent,
+6. **Stable file format.** Save through `model.save(data, atomic=True)`: 2-space indent,
    bins in code order, UTF-8. Diffs between backups stay small and readable.
-6. **Built and shipped like smartthings-pushover.** Same tooling, Docker image, CI,
+7. **Built and shipped like smartthings-pushover.** Same tooling, Docker image, CI,
    release flow and repo rules. Differences are listed under "Delivery".
 
 ## Data, editing and history
@@ -43,22 +50,21 @@ iPhone: web first, but the phone must work properly.
 - **Live file:** `/data/drawer.json` inside the container. `/data` is a NAS folder
   bind-mounted into the container. Mount the folder, never the single file: the atomic
   save renames a temporary file over `drawer.json`, which fails on a bind-mounted file.
-- **Claude chats:** the NAS folder is shared over SMB and mounted on the Mac. Chats run
-  the command line with `DRAWER_FILE` set to the mounted path:
-  `DRAWER_FILE=/Volumes/docker/inventory-system/data/drawer.json python3 -m inventory.layout.edit …`.
-  The app picks the change up on the next request: reload the page.
-- **Backups:** before every app write, and whenever the app notices an outside edit, the
-  previous version is saved as `/data/backups/drawer-YYYY-MM-DDTHH-MM-SS.json`. Backups
-  are kept for `BACKUP_RETENTION_DAYS` (365). They are the only history, so the NAS's own
-  backups should include `/data`.
+- **Changing it:** only through the app and its API. The command line's tools only read
+  it. The NAS folder is shared over SMB, which is handy for reading the logs and
+  restoring a backup; a file replaced that way is picked up on the next page load.
+- **Backups:** before every app write, and whenever the app notices the file was replaced,
+  the previous version is saved as `/data/backups/drawer-YYYY-MM-DDTHH-MM-SS.json`.
+  Backups are kept for `BACKUP_RETENTION_DAYS` (365). They are the only history, so the
+  NAS's own backups should include `/data`.
 - **Switchover:** done on 2026-12-09 with 0.1.0. The file was copied from the Mac to the
   NAS, and only the NAS copy is edited now.
 - **Missing file:** the app shows a clear "no drawer file" state rather than crashing.
 - **Test and demo data:** `tests/fixtures/sample-drawer.json`, a made-up 12 × 8 × 4
   drawer. Nothing from the real drawer (data, renders, screenshots) goes into the repo,
   which is public.
-- **Later:** an MCP endpoint on the app, so Claude can edit through the checked API
-  instead of the file.
+- **Claude, later:** through the API like any other client, perhaps with an MCP server on
+  top (see "Later ideas"). Never by editing the file.
 
 ## Stack
 
@@ -67,14 +73,14 @@ iPhone: web first, but the phone must work properly.
   version lives; the app reads it at runtime. Dependencies are locked in `uv.lock`.
 - FastAPI and uvicorn, **one worker only**: the drawer is held in memory with a write lock
   and live-update subscribers.
-- Pydantic request and response models; ruff, mypy and pytest. The file's shape is
-  checked by a standard-library mirror of the schema (`validate.check_shape`), so the
-  command line needs nothing installed; the tests use `jsonschema` to keep the two in
-  step.
-- The command line, `inventory` (`serve [--reload]`, `validate`, `suggest`, `edit`,
+- Pydantic request and response models; ruff, mypy and pytest. The file's structure is
+  described once, and the JSON schema, the validator's shape check and the API's models
+  come from it or are checked against it. (Today it is written out three times: the
+  schema, a standard-library copy in `validate.check_shape` and the Pydantic models. The
+  clean-up phase fixes that.)
+- The command line, `inventory` (`serve [--reload]`, `validate`, `suggest`,
   `--healthcheck`, `--version`), reads the same settings as the app, so `inventory
-  validate` in the container checks the live file. `python -m inventory.layout.<tool>`
-  keeps working from a plain checkout, for Claude chats.
+  validate` in the container checks the live file. Its tools only read the drawer.
 
 **Frontend**
 - React, TypeScript and Vite, with npm and a lock file. Node is pinned in
@@ -98,11 +104,8 @@ iPhone: web first, but the phone must work properly.
 small boxes, the map scales to any screen, and hatching is a CSS gradient. SVG needs
 hand-written text wrapping, and its usual workaround (`foreignObject`) has a history of
 rendering bugs in WebKit, the engine behind Safari on the iPhone. One map component
-serves the drawer map, the level view, suggestion outlines and the print pages. Grid
-sizes always come from the data; nothing assumes 20 × 10.
-
-**Print:** HTML pages with `@page { size: A4 landscape; margin: 0 }`, laid out at
-1123 × 794 px like the reference renders.
+serves the drawer map, the level view, suggestion outlines and the moves in Improve
+(F9). Grid sizes always come from the data; nothing assumes 20 × 10.
 
 **Development:** `uv run inventory serve --reload` and `npm run dev` side by side; Vite
 proxies `/api` to the backend.
@@ -123,7 +126,8 @@ Exactly as smartthings-pushover, except where marked.
     `8420:8000` *(changed: no host networking)*, runs as the NAS account
     (`user: "1026:100"`, as in the working smartthings-pushover deployment), mounts
     `./data:/data` and restarts `unless-stopped`. Running as the NAS account keeps the
-    files the app writes editable over SMB, and the other way round.
+    files the app writes (the drawer, backups and logs) yours, so you can read them and
+    restore a backup over SMB.
   - `docker-compose.dev.yml` builds locally with `.env`.
   - `.env.example` lists every setting.
 - **CI:** `.github/workflows/publish.yml` runs for `main`, `v*` tags and manual runs only,
@@ -162,18 +166,20 @@ with `--env-file` support as in smartthings-pushover. Blank means the default.
 | `ALLOWED_HOSTS` | `*` | Host names the app answers to, e.g. `nas.local,192.168.1.10`; `localhost` always works |
 | `TZ` | UTC | Time zone for log times, backup names and `updated` |
 
-- **Checking the file:** on every request, and at no other time, the backend checks the
-  file's size, time and inode, and compares a hash when they change. Nothing polls the
-  file in the background, so an idle app doesn't keep the NAS busy. A file that fails to
-  parse is retried for about a second before being reported, because the command line
-  writes in place and the app may catch it half-written.
+- **Checking the file:** on every request that reads or changes the drawer, and at no
+  other time, the backend checks the file's size, time and inode, and compares a hash
+  when they change. Nothing polls the file in the background, and `/api/health` doesn't
+  check it either, so an idle app doesn't keep the NAS busy. A file that fails to parse
+  is retried for about a second before being reported, because a file copied in by hand
+  can be caught half-written.
 - **Logging:** stdout plus daily files, as in smartthings-pushover. One line per change,
-  e.g. `moved X4 to cols 10–11, rows 7–8, level 2`, and one when an outside edit is
-  picked up.
-- **Health:** `/api/health` reports the version, whether the file is valid, and when it
-  was last loaded. The version also appears in the app's footer.
-- **Read-only mode:** when the file on disk fails validation, pages still load, a banner
-  lists the errors, and writes are refused.
+  e.g. `moved X4 to cols 10–11, rows 7–8, level 2`, and one when a replaced file is
+  picked up. Requests are logged only at DEBUG, so the health check adds no lines.
+- **Health:** `/api/health` reports the version and the drawer as last read: its state,
+  counts and when it was read. It doesn't check the file, so Docker's health check every
+  30 seconds leaves the NAS alone. The version also appears in the app's footer.
+- **Read-only mode:** when the file on disk fails validation (after a hand edit), pages
+  still load, a banner lists the errors, and writes are refused.
 - **Security without logins:** the app is for the home network only; add authentication
   before exposing it further.
   - Writes must send JSON and an `If-Match` header. Together these make browsers check
@@ -196,19 +202,19 @@ before the screens are built.
 - Loading placeholders rather than spinners.
 - Gentle animation (View Transitions), turned off when the system's reduce-motion
   setting is on.
-- A notice when `drawer.json` changed on disk and was reloaded.
+- A notice when the drawer changes from another device or tab, saying what changed.
 - Dark mode, with darker category colours derived from each category's `ink` colour.
 - On desktop, ⌘K opens search, and common actions have keyboard shortcuts.
 
 **Layouts**
-- **Desktop and iPad:** a sidebar (Map, Levels, Bins, Add, Print), the map in the middle
-  and bin details on the right.
+- **Desktop and iPad:** a sidebar (Map, Levels, Bins, Add, Improve), the map in the
+  middle and bin details on the right.
 - **iPhone:** a bottom tab bar (Find, Map, Bins, Add).
   - Find is the home screen: a large search box. Choosing a result zooms the map to the
     bin, highlights what must be lifted first and says e.g. "Lift W2 and W3".
   - Bin details open as a bottom sheet that can be pulled to half or full height.
   - The map fits the screen width and shows codes only; pinch to zoom for more. In
-    landscape the squares are close to print size.
+    landscape there is room for names as well.
 - The front of the drawer is at the bottom of every map, on every device.
 
 **iOS requirements**
@@ -237,17 +243,16 @@ JavaScript bundle under about 200 KB gzipped.
 ## Features: MVP
 
 ### F1. Drawer map (home screen on desktop)
-- Top view of the drawer, matching the reference drawer map: category colours, bold codes,
-  names, and an "under:" list per bin.
+- Top view of the drawer: category colours, bold codes, names, and an "under:" list per
+  bin.
 - Column numbers along the bottom, row numbers up the side, and a "Front of drawer"
   marker at the bottom.
 - Free floor squares are drawn dashed. A partly visible bin shows its visible part.
 - Clicking or tapping a bin opens its details (F3).
 
 ### F2. Level view
-- A switch for each level, matching the reference level maps but worded with "level":
-  "Level 2 of 4". Bins starting on that level are solid; taller bins coming up from below
-  are hatched with a dashed outline and labelled "from level N".
+- A switch for each level: "Level 2 of 4". Bins starting on that level are solid; taller
+  bins coming up from below are hatched with a dashed outline and labelled "from level N".
 - Shows a count, e.g. "11 start here, 20 pass through".
 
 ### F3. Bin detail
@@ -294,16 +299,22 @@ JavaScript bundle under about 200 KB gzipped.
 
 ### F8. Renumber codes
 - An explicit action with a preview of the old → new mapping. Previous codes are kept.
-  Afterwards, offer to open the print pack, because the labels on paper will be stale.
+  Afterwards, list the bins whose code changed, so their labels can be updated.
 
-### F9. Print pack
-- Pages identical in content and close in look to the reference renders: drawer map, A–Z,
-  bin contents (as many pages as needed, filled column by column with whole categories),
-  and one page per level. "Level", not "layer".
-- Each page fits one A4 landscape sheet with nothing clipped. A "Print all" button and
-  per-page print.
-- Once this exists, `tools/claude` is deleted, and renders of the sample drawer replace
-  the local-only reference renders.
+### F9. Improve
+- A list of moves that would make the layout better, by the same scoring that ranks
+  suggestions (see "Where bins should go" in `docs/LAYOUT_RULES.md`). For each bin, the
+  app compares its current spot with the best spot it could move to, scored as if it had
+  gone, and lists the biggest gains first.
+- Each move shows where the bin goes, why (e.g. "busy bin, now at the front") and the
+  physical steps. A bin with others on top says which must move first, as in F7.
+- Apply a move with one tap: it is an ordinary move, checked and saved like any other.
+  The list is worked out again after each move, because several bins can want the same
+  spot.
+- A total for the whole drawer, so each move's effect shows.
+- The API gains `GET /api/improve` for it. Trying the idea on the sample drawer: of 35
+  placed bins, 13 have something on top, and 14 of the other 22 could move somewhere
+  better. Working it out took 0.02 seconds.
 
 ### F10. Health
 - If the file on disk fails validation (e.g. after a hand edit), show a banner listing the
@@ -316,9 +327,9 @@ All endpoints are JSON. Writes need `Content-Type: application/json` and
 
 | Method | Path | Does |
 |---|---|---|
-| GET | `/api/health` | Version, file status, last load time |
+| GET | `/api/health` | Version, and the drawer as last read; doesn't check the file |
 | GET | `/api/drawer` | The whole document plus derived data: top view (with visible parts), above/below/sits-on per bin, reach steps, level views, free cells, volume used, current issues. Returns an ETag; answers `304` to a matching `If-None-Match` |
-| GET | `/api/events` | Server-sent events: `changed` when the file changes, plus regular heartbeats |
+| GET | `/api/events` | Server-sent events: `changed` when the drawer changes, plus regular heartbeats |
 | POST | `/api/bins` | Add a bin (`placement` or `slide_under` optional). `?dry_run=1` checks without saving |
 | PATCH | `/api/bins/{code}` | Edit the fields listed in F3 (only those) |
 | POST | `/api/bins/{code}/move` | Body `{placement}` or `{slide_under: "E5"}` |
@@ -350,16 +361,16 @@ apply:
 | 503 | `unavailable` | The file is missing, unreadable or not JSON; `status` is its state |
 
 `/api/events` sends `ready` on connecting (`{etag, state}`, with a 2-second reconnect
-delay), `changed` when the app changes the drawer or a request notices an outside edit
-(`{etag, state, source, summary, at}`, where `source` is `app` or `outside`), and a
-`: ping` comment every 15 seconds. When the app
-stops, open streams end at once, and browsers reconnect to the next container.
+delay), `changed` when the app changes the drawer or a request notices that the file was
+replaced by hand (`{etag, state, source, summary, at}`, where `source` is `app` or
+`outside`), and a `: ping` comment every 15 seconds. When the app stops, open streams end
+at once, and browsers reconnect to the next container.
 
 The OpenAPI description is at `/api/openapi.json`, with interactive docs at `/api/docs`.
 
 Endpoints are thin wrappers over library functions in `inventory/layout/` (`ops.py` for
-edits, `derive.py` for derived data). The command line uses the same
-functions and must keep working, because Claude chats use it.
+edits, `derive.py` for derived data, `suggest.py` for ranking spots). The command line's
+read-only tools use the same functions. A future Claude client uses these endpoints too.
 
 ## Testing
 
@@ -373,8 +384,7 @@ functions and must keep working, because Claude chats use it.
     that never ends.
 - **Frontend:** Vitest and Testing Library for components.
 - **End to end:** Playwright on desktop Chromium and on WebKit with an iPhone profile,
-  covering the definition of done. Each print page is printed to PDF and must come out as
-  exactly one A4 page.
+  covering the definition of done.
 - **Before 1.0:** a check on a real iPhone, in Safari and from the home screen.
 
 ## Plan
@@ -387,12 +397,35 @@ Each phase is a branch and a PR. CI doesn't run on PRs, so the local checks are 
 | 1 | Tooling | Done: uv project, `inventory` package, lint cleanup, sample fixture, `DRAWER_FILE`, docs |
 | 2 | Pipeline | Done: minimal API (`/api/health`, `/api/drawer`) and placeholder page, `inventory` command line, Dockerfile, compose files, CI, Dependabot, release 0.1.0, deployed to the NAS with the live file switched over |
 | 3 | Rules library | Done: `ops.py`, `derive.py` and the fixes listed below, each with tests |
-| 4 | API | This PR: file store (checked on each request, never polled), live updates for the app's own changes, ETags, backups, change log, every endpoint, API tests, generated TypeScript types |
-| 5 | Design and shell | Mock-up approved, design tokens, desktop and iPhone layouts, manifest and icons, dark mode |
-| 6 | Read features | F1, F2, F3 (read-only), F4, F5. Release 0.2.0 |
-| 7 | Edit features | F3 editing, F6, F7, F8, F10 |
-| 8 | Print | F9, one-page checks, delete `tools/claude` |
+| 4 | API | This PR: file store (checked on requests that read or change the drawer, never polled; `/api/health` doesn't touch it), live updates for the app's own changes, ETags, backups, change log, every endpoint, API tests, generated TypeScript types. Also the change of direction: a standalone app for organising the drawer, changed only through its API, with no print pack |
+| 5 | Clean-up | Remove what's left of the Claude-chat era (see "Clean-up" below) |
+| 6 | Design and shell | Mock-up approved, design tokens, desktop and iPhone layouts, manifest and icons, dark mode |
+| 7 | Read features | F1, F2, F3 (read-only), F4, F5. Release 0.2.0 |
+| 8 | Edit and improve | F3 editing, F6, F7, F8, F9 (Improve), F10 |
 | 9 | 1.0 | End-to-end tests for the definition of done, iPhone check, NAS docs. Release 1.0.0 |
+
+### Clean-up
+
+The first version was built for Claude chats that edited `drawer.json` directly and
+produced a printed pack. The app replaces both, so phase 5 removes what was there for them:
+
+- `tools/` (the claude.ai sheet and the print canvas), with its ruff exclusion and its
+  line in `.dockerignore`.
+- The local-only reference renders in `docs/reference/print/` and their `.gitignore`
+  line. They show the real drawer and only ever guided the print pack; the approved
+  mock-up is the visual reference from phase 6.
+- The `edit` command line (`inventory edit` and `python -m inventory.layout.edit`).
+  Changes go through the app or its API. `validate` and `suggest` stay, as read-only
+  tools.
+- `model.save`'s in-place mode, kept for chat sandboxes: with `edit` gone, only the app
+  saves, and it always saves atomically.
+- The standard-library-only rule: what's left of it in comments and docstrings
+  (`pyproject.toml`, `inventory/__init__.py`, `inventory/layout/`), and the promise that
+  `python3 -m inventory.layout.<tool>` runs from a plain checkout.
+- Three descriptions of the file's structure (`schema/drawer.schema.json`,
+  `validate.check_shape` and the API's Pydantic models) become one, with the others
+  generated from it or checked against it.
+- Anything else found along the way that only made sense for chats or printing.
 
 Problems found in the rules library, all fixed in phase 3:
 - `edit.py` reported errors by exiting (`SystemExit`). `ops.py` raises typed errors
@@ -411,7 +444,7 @@ Problems found in the rules library, all fixed in phase 3:
 - "What to lift first" existed twice: `model.reach` ("Lift A, then B", even for two bins
   at the same level) and the print renderer ("under W2 + W3"). Both also missed a bin on
   the far end of a long bin lying across the target. `derive.lift_order` and
-  `derive.reach_text` replace them, for the app, the print pages and the tools.
+  `derive.reach_text` replace them, for the app and the tools.
 - `parse_at` and the print helpers assumed the drawer is called `main` and is 20 × 10.
   They now read both from the data.
 - New codes could reuse a number still in `previous_codes`, so an old label could match a
@@ -421,19 +454,26 @@ Problems found in the rules library, all fixed in phase 3:
 
 - Logins. The app is for the home network; add authentication before exposing it further.
 - A database, or more than one user.
-- Automatic whole-drawer re-optimisation.
+- Whole-drawer re-optimisation. Improve (F9) suggests one move at a time.
 - Offline use on the iPhone (needs HTTPS, which comes with the reverse proxy).
 
 ## Later ideas
 
 - HTTPS through a reverse proxy, then a service worker for offline use and a full
   home-screen app.
-- An MCP endpoint, so Claude edits through the checked API.
+- Claude as a client of the API, e.g. an MCP server over the same endpoints, so Claude's
+  changes are checked, backed up and logged like the app's.
+- Usage from real use: count how often each bin is looked up or opened in the app, and
+  suggest a new usage tier when a bin's use has drifted from its rating. Usage drives all
+  the scoring, so suggestions and Improve would work from facts rather than guesses.
+  Needs a schema change (a per-bin count, or a log of lookups).
 - Undo, using the backups.
 - More drawers or storage units (the schema already allows `drawers[]`).
-- QR or NFC labels per bin (print a sticker sheet; scanning opens the bin's page).
+- QR or NFC tags per bin; scanning one opens the bin's page.
 - Photos per bin, quantities and low-stock flags.
 - A whole-drawer re-optimiser (CP-SAT) that proposes a reshuffle with a move-by-move plan.
+  It needs a solver library in `inventory/layout`, which the old standard-library-only
+  rule ruled out.
 - Adding bins by voice.
 
 ## Definition of done for the MVP
@@ -441,15 +481,12 @@ Problems found in the rules library, all fixed in phase 3:
 - The local checks pass: `uv run pytest`, `uv run ruff check .`, `uv run mypy`, and the
   frontend's lint, type check, tests and build. API tests run against fixtures.
 - The image from GHCR runs on the NAS with the published compose file, loads the live
-  `drawer.json`, and its map matches the reference drawer map bin for bin.
+  `drawer.json`, and its map shows every bin where the file puts it.
 - Adding the example bin "USB-C cables, 2×2×1, usage 2, category U" through the UI offers
-  valid suggestions, saves to `drawer.json`, and `python -m inventory.layout.validate`
-  still passes.
+  valid suggestions, saves to `drawer.json`, and `inventory validate` still passes.
 - No sequence of UI actions can save an invalid layout. End-to-end tests try overlapping,
   floating and unsupported placements, and moving a bin that supports others.
-- Editing `drawer.json` outside the app (e.g.
-  `python -m inventory.layout.edit set X1 usage=3` over SMB) shows up in the app without a
-  restart.
-- Every print page fits on one A4 landscape sheet with nothing clipped, checked
-  automatically.
+- Improve lists moves for the live drawer, and applying one through the UI lowers the
+  drawer's total and leaves a valid layout.
+- A backup copied over `drawer.json` shows up on the next page load, without a restart.
 - Find, the map and bin details work on an iPhone, in Safari and from the home screen.

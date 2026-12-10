@@ -21,7 +21,7 @@ calls that code rather than copying it.
 - On every map, the front of the drawer is at the bottom of the page.
 
 The term is always "level", meaning the height a bin's base sits at. Don't use "layer" for a
-bin's position in its stack. The printed layer maps are drawn per level.
+bin's position in its stack.
 
 ## Bins
 
@@ -88,8 +88,8 @@ them, so they can come off in any order:
 | A2 and A3 side by side | Lift A2 and A3 |
 | A2, A3 and A4 on A1, which is on the bin | Lift A2, A3 and A4, then A1 |
 
-`derive.py` works this out in one place (`lift_order`, `reach_text`) for the app, the print
-pages and the tools' messages.
+`derive.py` works this out in one place (`lift_order`, `reach_text`) for the app and the
+tools' messages.
 
 ## Moving and removing bins
 
@@ -105,7 +105,7 @@ pages and the tools' messages.
 ## Changing the drawer
 
 `ops.py` makes every change: add, edit, move, slide under, unplace, delete and renumber.
-The command line (`edit.py`) and the app both call it. Each change:
+The app's API calls it, and nothing else changes the drawer. Each change:
 
 - works on a copy, and never changes the drawer it was given;
 - is checked against every rule above, and refused with the problems listed if the result
@@ -140,11 +140,16 @@ Usage weights are set in `usage_tiers[].weight` (10, 4, 1.5, 0.5). Empty bins we
 When a bin is being moved, spots are scored as if it had already gone: bins it was
 covering count as visible, so covering them again costs points.
 
+The same scores show where the current layout could be better: a bin whose best spot
+scores lower than the spot it's in is worth moving. The app's Improve list (F9 in the
+spec) is built on that, one move at a time.
+
 The first layout was found with a whole-drawer optimiser: OR-Tools CP-SAT, packing
 hand-designed stacks into the 20×10 floor and minimising usage-weighted distance from the
 front plus same-category spread. It isn't in the repo because day-to-day changes are
-incremental (`suggest.py`). If a full reshuffle is ever wanted, rebuild it as a separate
-tool that writes a new `drawer.json` for review. Never apply its output automatically.
+incremental. If a full reshuffle is ever wanted, rebuild it in `inventory/layout` to
+propose a new layout with a move-by-move plan in the app. Never apply its output
+automatically.
 
 ## Codes
 
@@ -152,23 +157,8 @@ tool that writes a new `drawer.json` for review. Never apply its output automati
   `P` 3D printing, `E` electronics and soldering, `N` networking, `M` mains and chargers,
   `T` tools and fixings, `X` misc, `Z` empty spares.
 - A new code is one more than the highest number the category has ever used, counting
-  `previous_codes`, so an old printed label never matches a different bin. Gaps aren't
+  `previous_codes`, so an old label never matches a different bin. Gaps aren't
   reused.
-- `renumber` (`ops.renumber`, or `edit renumber` on the command line) numbers each
-  category front to back: by row,
-  then column, then level. Bins with no home come last. A bin's old code is added to
-  `previous_codes` so printed labels can still be matched up.
-
-## Printing
-
-The print pack is a set of A4 landscape pages (1123 × 794 px at 96 dpi):
-
-1. Drawer map: the top view, with each top bin's name and what's under it
-2. Find it, A–Z: names and keywords, each with its code and what to lift first
-3. Bin contents: by category, with a description, location and how to reach each bin
-4. Level maps 1–4: bins starting on that level drawn solid, taller bins coming up from
-   below drawn hatched with a dashed outline
-
-Reference renders are in `docs/reference/print/`. They show the real drawer, so they are kept
-locally and git ignores them; a fresh clone doesn't have them. Once the app's print pack
-exists, renders of the made-up sample drawer replace them in the repo.
+- `renumber` (`ops.renumber`, Renumber in the app) numbers each category front to back:
+  by row, then column, then level. Bins with no home come last. A bin's old code is added
+  to `previous_codes` so old labels can still be matched up.

@@ -56,6 +56,16 @@ def test_health_reports_version_and_drawer(drawer):
     assert body["drawer"]["summary"]["bins"] == 36
 
 
+def test_health_reports_the_drawer_as_last_read_without_checking_the_file(drawer):
+    """Docker asks for /api/health every 30 seconds; that mustn't keep the NAS busy."""
+    c = client(drawer)
+    edit_outside(drawer, lambda d: bin_(d, "B1").update(usage=2))
+    drawer.unlink()
+    assert c.get("/api/health").json()["drawer"]["state"] == "ok"
+    assert c.get("/api/drawer").status_code == 503  # reading the drawer checks the file
+    assert c.get("/api/health").json()["drawer"]["state"] == "missing"
+
+
 def test_missing_file_is_reported_but_the_app_stays_healthy(tmp_path):
     c = client(tmp_path / "nope.json")
     health = c.get("/api/health")

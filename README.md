@@ -7,16 +7,18 @@
 Where everything is in a stacked Gridfinity drawer, and what to lift to get it.
 
 Bins in a Gridfinity drawer stack up to four high, so finding something often means
-lifting other bins first. This project keeps a record of every bin: what's in it, its
-size, how often it's used and exactly where it sits (column, row and level). It checks
-that the layout obeys the stacking rules, suggests good homes for new bins, and tells you
-what to lift to reach any bin.
+lifting other bins first, and a drawer that isn't arranged well buries the things you use
+most. This web app keeps a record of every bin: what's in it, its size, how often it's
+used and exactly where it sits (column, row and level). It keeps the layout within the
+stacking rules, finds the best home for each bin (busy bins at the front and on top,
+categories together), points out moves that would improve the layout, and tells you what
+to lift to reach any bin.
 
 **Status:** the drawer rules, the command-line tools and the web app's [API](#api) are
 done, and the app runs in Docker. For now its page shows whether the drawer file is valid
 and a few totals, and updates by itself when the app changes the drawer. Still to come: a drawer
-map, search that tells you what to lift, adding and moving bins with suggestions, a
-printable pack, and a design that works on an iPhone. See [docs/SPEC.md](docs/SPEC.md)
+map, search that tells you what to lift, adding and moving bins with suggestions, a list
+of moves that would improve the layout, and a design that works on an iPhone. See [docs/SPEC.md](docs/SPEC.md)
 for the plan.
 
 ## Quick start
@@ -64,8 +66,8 @@ publish `:x.y.z` and `:x.y` as well (see
 runs as an unprivileged user, and has a `HEALTHCHECK` that asks the app's `/api/health`.
 
 - **The user.** [docker-compose.yml](docker-compose.yml) runs the app as your NAS account
-  (`user:`), so the files it writes are yours, and the files you edit over SMB stay
-  writable by the app. Change `user:` and recreate the container with
+  (`user:`), so the files it writes are yours: you can read the logs and restore a backup
+  over SMB. Change `user:` and recreate the container with
   `docker compose up -d`; a restart keeps the old user. Without `user:`, the image runs
   as uid 1000.
 - **The data folder.** The compose file mounts `./data` as `/data`. It holds
@@ -78,17 +80,17 @@ runs as an unprivileged user, and has a `HEALTHCHECK` that asks the app's `/api/
   account and let it write with `sudo chown -R <uid>:<gid> data && sudo chmod -R u+w data`,
   then `docker restart inventory-system`. On a Synology, see
   [Synology NAS](#synology-nas).
-- **Editing over SMB.** Claude chats edit `drawer.json` with the command-line tools over a
-  network share (see [Editing from a Claude chat](#editing-from-a-claude-chat)). The app
-  doesn't watch the file, so an idle app leaves the NAS alone: it checks the file on every
-  request, so reload the page to see a chat's change. It keeps a backup of the version it
+- **Changing the drawer.** Only the app changes `drawer.json`. If you replace the file
+  yourself, for example to restore a backup, reload the page: the app checks the file
+  whenever a page reads or changes the drawer, never in the background and not for its
+  health check, so an idle app leaves the NAS alone. It keeps a backup of the version it
   replaced.
 - **Port.** The app listens on 8000 inside the container, published as 8420.
 - **Host names.** Set `ALLOWED_HOSTS` to the names you reach the app by (for example
   `nas.local,192.168.1.10`) to block DNS-rebinding attacks from other websites. Blank
   allows any. `localhost` always works, so the health check does too.
 - **The tools in the container.** `docker compose exec inventory inventory validate`
-  checks the live file; `suggest` and `edit` work the same way.
+  checks the live file, and `suggest` ranks places for a bin. They only read it.
 
 There are no logins yet: keep the app on your home network. HTTPS comes with a reverse
 proxy later.
@@ -100,9 +102,8 @@ this README is specific to Synology.
 
 - **Where it goes.** Container Manager creates a `docker` shared folder; the deployment
   lives in `/volume1/docker/inventory-system`, with the drawer in its `data/` folder.
-  Mount the share on the Mac (`smb://<nas>.local/docker`) and the drawer is at
-  `/Volumes/docker/inventory-system/data/drawer.json`, the path Claude chats set
-  `DRAWER_FILE` to.
+  Mount the share on the Mac (`smb://<nas>.local/docker`) to read the logs or restore a
+  backup: the data folder is at `/Volumes/docker/inventory-system/data`.
 - **The account.** The first user account on a Synology has uid 1026 and is in the
   `users` group (gid 100), which is what `user:` in `docker-compose.yml` says. Check
   yours with `id` over SSH.
@@ -164,56 +165,39 @@ repository. The tools look for it in this order:
 
 To try everything without a drawer of your own, use the made-up sample:
 `DRAWER_FILE=tests/fixtures/sample-drawer.json`. Copy it somewhere first if you'll change
-anything, because the app and `edit` write to the file.
+anything, because the app writes to the file.
 
 ## Backups
 
-Before every change it makes, and whenever it notices that someone else changed the file,
-the app copies the previous version to `data/backups`, named by the local time:
+Before every change it makes, and whenever it notices the file was replaced, the app
+copies the previous version to `data/backups`, named by the local time:
 `drawer-2026-12-09T18-41-05.json`. They are the only history, so include `data/` in the
 NAS's own backups. Backups older than `BACKUP_RETENTION_DAYS` (365) are deleted.
 
 To go back to one, copy it over `drawer.json` and reload the page. The app picks it up
 and keeps the version it replaced as a backup, so nothing is lost.
 
-## Editing from a Claude chat
-
-`inventory.layout` uses only the Python standard library, so the tools run from a plain
-checkout with nothing installed. With the NAS's data folder mounted on the Mac (this
-path is the `docker` share on a [Synology NAS](#synology-nas)):
+## Command-line tools
 
 ```sh
-export DRAWER_FILE=/Volumes/docker/inventory-system/data/drawer.json
-python3 -m inventory.layout.validate
-python3 -m inventory.layout.suggest --size 2x2x1 --usage 2 --category U
+uv run inventory validate                                   # check the drawer (exit 1 on errors)
+uv run inventory suggest --size 2x2x1 --usage 2 --category U
+uv run inventory suggest --move X4
 ```
 
-The app doesn't watch the file; it checks it on every request, so reload the page to see
-the change. It keeps a backup of the version it replaced. A change sent from a page that
-was loaded before the edit is refused as stale, so it can't undo what the chat did.
-
-## Finding a home for a new bin
-
-```sh
-uv run python -m inventory.layout.suggest --size 2x2x1 --usage 2 --category U
-uv run python -m inventory.layout.edit --dry-run add --name "USB-C cables" --contents "Short USB-C cables" \
-    --category U --size 2x2x1 --usage 2 --at 9,1,2
-```
-
-`suggest` ranks every valid spot: on the floor, on top of a stack, or slid under a busier
-bin. Busy bins go at the front and on top. `edit` refuses to save anything that breaks the
-rules, and also moves, removes, deletes and renumbers bins; run it with `--help` for
-details.
+`validate` checks the file against the rules. `suggest` ranks every valid spot for a new
+or moving bin: on the floor, on top of a stack, or slid under a busier bin. Busy bins go
+at the front and on top. Both only read the drawer; changes go through the app.
 
 ## API
 
 The app's JSON API is under `/api`; open `/api/docs` on a running app to try it. It is
-how the app's pages read and change the drawer, using the same rules as the
-command-line tools.
+how the app's pages read and change the drawer, and the only way to change it: any
+other client, such as a future Claude integration, uses it too.
 
 | Endpoint | Does |
 |---|---|
-| `GET /api/health` | Version, and the drawer file's state |
+| `GET /api/health` | Version, and the drawer as last read (it doesn't check the file) |
 | `GET /api/drawer` | The drawer, its issues and everything worked out from it (what to lift, level views, free squares) |
 | `GET /api/events` | Live updates: `changed` when the app changes the drawer |
 | `POST /api/bins` | Add a bin |

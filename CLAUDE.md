@@ -4,16 +4,20 @@ Checks: `uv lock --check`, `uv run pytest -q`, `uv run ruff check .`,
 `uv run ruff format --check .`, `uv run mypy`, and `npm run check` in `frontend/` (lint,
 type check, tests and build).
 
-Inventory system for a stacked Gridfinity drawer: a web app being built in this repo and
-deployed with Docker to the owner's NAS. The layout rules are done. `docs/SPEC.md` has
-what to build, the decisions behind it and the phase plan.
+A standalone web app that keeps a stacked Gridfinity drawer well organised: where every
+bin should go, what to lift to reach it, and moves that would improve the layout. It is
+built in this repo and deployed with Docker to the owner's NAS. The layout rules are done.
+`docs/SPEC.md` has what to build, the decisions behind it and the phase plan.
+
+The app is the only way the drawer changes. It started as Claude chats that edited
+`drawer.json` directly and printed maps; both are gone, and phase 5 removes the leftovers
+(see "Clean-up" in the spec). Don't add anything for printing or for editing the file
+from outside the app.
 
 ## Read first
 - `docs/SPEC.md`: what to build, the API, the design and iPhone requirements, the plan and
   the definition of done.
 - `docs/LAYOUT_RULES.md`: coordinates, stacking rules, placement scoring and codes.
-- `docs/reference/print/*.png`: how the maps and print pages should look. These are local
-  only (they show the real drawer, so git ignores them); a fresh clone doesn't have them.
 - README, "Synology NAS": the NAS is a Synology, and folder permissions there need care.
   Keep Synology-specific notes in that section, not in the general ones.
 
@@ -26,12 +30,14 @@ The repo is public, and the live `drawer.json` never goes into it:
   copy. Never edit a copy on the Mac.
 - **How tools find it:** `--file`, else the `DRAWER_FILE` environment variable, else
   `data/drawer.json` in the checkout.
-- **Claude chats** edit the NAS copy over SMB, with the `docker` share mounted on the Mac:
-  `DRAWER_FILE=/Volumes/docker/inventory-system/data/drawer.json python3 -m inventory.layout.edit …`.
+- **Only the app changes it.** Never edit the live file, from a chat, by hand or over
+  the SMB mount (`/Volumes/docker/inventory-system/data`). If asked to change the real
+  drawer, use the running app's API (`/api/docs` on the NAS) with `If-Match`, like any
+  other client, so the change is checked, backed up and logged. Reading the file is fine.
 - Never change its structure without bumping `schema_version` and updating the schema, the
   tools and the tests together.
 - Save it only through `inventory.layout.model.save`, so the formatting stays stable.
-- Never save a `drawer.json` that fails `python -m inventory.layout.validate`.
+- Never save a `drawer.json` that fails `inventory validate`.
 
 ## Commands
 ```bash
@@ -39,10 +45,6 @@ uv sync                                                    # dev environment in 
 uv run python -m inventory.layout.validate                 # check the drawer (exit 1 on errors)
 uv run python -m inventory.layout.suggest --size 2x2x1 --usage 2 --category U
 uv run python -m inventory.layout.suggest --move X4
-uv run python -m inventory.layout.edit --dry-run add --name "USB-C cables" --category U --size 2x2x1 --usage 2 --at 10,5,4
-uv run python -m inventory.layout.edit move X4 --slide-under E5
-uv run python -m inventory.layout.edit renumber
-uv run python -m tools.claude.render_canvas /tmp/print --plain   # old print pages, until F9 ships
 uv run pytest
 
 uv run inventory serve --reload                            # backend on http://127.0.0.1:8000
@@ -53,12 +55,11 @@ docker compose -f docker-compose.dev.yml up -d --build     # the image, on http:
 uv run python -m inventory.api.openapi && (cd frontend && npm run api-types)   # after an API change
 ```
 Add `DRAWER_FILE=tests/fixtures/sample-drawer.json` to try them on the sample drawer. The
-app and `edit` write to that file, so give `serve` a copy (see README, "Running from
-source").
+app writes to that file, so give `serve` a copy (see README, "Running from source").
 
-`inventory/layout` must stay standard-library only. `python3 -m inventory.layout.<tool>`
-must keep working from a plain checkout with nothing installed, because Claude chats run
-it that way. So `inventory/__init__.py` must stay standard-library only as well.
+`inventory/layout` holds the rules and no web code: it never imports FastAPI or
+`inventory.api`. It may use libraries; the old standard-library-only rule is gone. The
+`edit` command line still exists until phase 5 removes it; don't build on it.
 
 ## Conventions
 - Columns run left to right from 1, rows from the front from 1, and levels from the floor
@@ -84,7 +85,7 @@ it that way. So `inventory/__init__.py` must stay standard-library only as well.
 
 ## Layout of the repo
 ```
-inventory/layout/           model, validate, derive, ops (changes), suggest, edit (CLI); stdlib only
+inventory/layout/           model, validate, derive, ops (changes), suggest, edit (CLI, goes in phase 5)
 inventory/api/              FastAPI app: store.py (the file in memory, backups),
                             routes.py, schemas.py (the API's models), errors.py, server.py
 inventory/cli.py            the `inventory` command: serve, healthcheck, the layout tools
@@ -93,8 +94,8 @@ frontend/                   React, TypeScript and Vite; Node pinned in .nvmrc
 frontend/codegen/           openapi-typescript, with its own TypeScript 5 (see the spec)
 schema/drawer.schema.json   JSON Schema for drawer.json
 tests/                      pytest; drawers.py builds tiny drawers; fixtures/sample-drawer.json is made-up
-tools/claude/               old Claude-chat helpers (claude.ai sheet, print canvas); delete with F9
-docs/                       spec, layout rules; reference/print/ is local only
+tools/claude/               old Claude-chat helpers (claude.ai sheet, print canvas); deleted in phase 5
+docs/                       spec, layout rules; reference/print/ is local only, deleted in phase 5
 Dockerfile                  frontend build, uv builder, slim runtime (uid 1000 unless compose sets user:)
 .github/                    publish workflow (CI and GHCR) and Dependabot
 ```

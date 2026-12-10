@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
-import { getHealth, watchDrawer, type DrawerState, type Health } from './api'
+import { getDrawer, getHealth, watchDrawer, type DrawerState, type DrawerStatus, type Health } from './api'
 import './App.css'
 
 // A placeholder that proves the deployment end to end: the server is up, it can
 // read the drawer file, the frontend is served, and live updates arrive. The real
-// screens replace it.
+// screens replace it. The drawer comes from /api/drawer, which checks the file, so a
+// reload shows a restored backup; /api/health gives the version without touching it.
 
 const STATE_TITLE: Record<DrawerState, string> = {
   ok: 'Drawer file loaded',
@@ -17,7 +18,16 @@ function plural(n: number, word: string) {
   return `${n} ${word}${n === 1 ? '' : 's'}`
 }
 
+type Status = Pick<DrawerStatus, 'state' | 'detail' | 'errors' | 'summary'>
+
+function statusOf(result: Awaited<ReturnType<typeof getDrawer>>): Status {
+  if ('unavailable' in result) return result.unavailable
+  const { state, detail, summary, issues } = result.view
+  return { state, detail, summary, errors: issues.filter((i) => i.level === 'error').length }
+}
+
 export default function App() {
+  const [drawer, setDrawer] = useState<Status | null>(null)
   const [health, setHealth] = useState<Health | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [lastChange, setLastChange] = useState<string | null>(null)
@@ -28,8 +38,9 @@ export default function App() {
       controller.abort()
       controller = new AbortController()
       const { signal } = controller
-      getHealth(signal)
-        .then((h) => {
+      Promise.all([getDrawer(signal), getHealth(signal)])
+        .then(([result, h]) => {
+          setDrawer(statusOf(result))
           setHealth(h)
           setError(null)
         })
@@ -54,7 +65,6 @@ export default function App() {
     }
   }, [])
 
-  const drawer = health?.drawer
   const summary = drawer?.summary
 
   return (
@@ -109,7 +119,7 @@ export default function App() {
             )}
             {drawer.detail && <p className="detail">{drawer.detail}</p>}
             {lastChange && <p className="detail">Last change: {lastChange}</p>}
-            <p className="path">{drawer.path}</p>
+            {health && <p className="path">{health.drawer.path}</p>}
           </>
         )}
       </section>

@@ -8,7 +8,7 @@
     "/api/health": {
       "get": {
         "summary": "Health",
-        "description": "The app is up. A missing or broken drawer file is reported here, but doesn't make\nthe app unhealthy: it stays up to say so.",
+        "description": "The app is up, with the drawer as it was last read. The file isn't checked, so\nDocker's health check leaves the NAS alone; `GET /api/drawer` checks it. A missing or\nbroken drawer file is reported here, but doesn't make the app unhealthy: it stays up\nto say so.",
         "operationId": "health_api_health_get",
         "responses": {
           "200": {
@@ -97,7 +97,7 @@
     "/api/events": {
       "get": {
         "summary": "Events",
-        "description": "Live updates, as server-sent events:\n\n- `ready` on connecting: `{\"etag\", \"state\"}`. Fetch the drawer again if the ETag\n  isn't the one you have; a dropped connection reconnects after 2 seconds.\n- `changed` when the app changes the drawer, with `source` `app` and `summary` the\n  change log line; or when a request notices an outside edit (a Claude chat, a hand\n  edit), with `source` `outside`. The file isn't watched, so an outside edit shows\n  once something asks for it, such as a page reload. Data: `{\"etag\", \"state\",\n  \"source\", \"summary\", \"at\"}`.\n- a `: ping` comment every 15 seconds, so proxies keep the connection open.",
+        "description": "Live updates, as server-sent events:\n\n- `ready` on connecting: `{\"etag\", \"state\"}`. Fetch the drawer again if the ETag\n  isn't the one you have; a dropped connection reconnects after 2 seconds.\n- `changed` when the app changes the drawer, with `source` `app` and `summary` the\n  change log line; or when a request notices that the file was replaced (a hand edit\n  or a restored backup), with `source` `outside`. The file isn't watched, so that\n  shows once something reads the drawer, such as a page reload. Data: `{\"etag\", \"state\",\n  \"source\", \"summary\", \"at\"}`.\n- a `: ping` comment every 15 seconds, so proxies keep the connection open.",
         "operationId": "events_api_events_get",
         "responses": {
           "200": {

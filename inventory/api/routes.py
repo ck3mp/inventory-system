@@ -88,9 +88,11 @@ JSON_BODY = [Depends(json_body)]
 
 @router.get("/health", response_model=schemas.Health)
 def health(store: Store) -> dict[str, Any]:
-    """The app is up. A missing or broken drawer file is reported here, but doesn't make
-    the app unhealthy: it stays up to say so."""
-    return {"status": "ok", "version": __version__, "drawer": status_of(store.current())}
+    """The app is up, with the drawer as it was last read. The file isn't checked, so
+    Docker's health check leaves the NAS alone; `GET /api/drawer` checks it. A missing or
+    broken drawer file is reported here, but doesn't make the app unhealthy: it stays up
+    to say so."""
+    return {"status": "ok", "version": __version__, "drawer": status_of(store.snapshot)}
 
 
 @router.get(
@@ -137,9 +139,9 @@ async def events(store: Store) -> AsyncIterator[ServerSentEvent]:
     - `ready` on connecting: `{"etag", "state"}`. Fetch the drawer again if the ETag
       isn't the one you have; a dropped connection reconnects after 2 seconds.
     - `changed` when the app changes the drawer, with `source` `app` and `summary` the
-      change log line; or when a request notices an outside edit (a Claude chat, a hand
-      edit), with `source` `outside`. The file isn't watched, so an outside edit shows
-      once something asks for it, such as a page reload. Data: `{"etag", "state",
+      change log line; or when a request notices that the file was replaced (a hand edit
+      or a restored backup), with `source` `outside`. The file isn't watched, so that
+      shows once something reads the drawer, such as a page reload. Data: `{"etag", "state",
       "source", "summary", "at"}`.
     - a `: ping` comment every 15 seconds, so proxies keep the connection open.
     """

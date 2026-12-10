@@ -2,30 +2,48 @@
 // into api-types.ts: after changing the API, run `uv run python -m inventory.api.openapi`
 // in the repo and `npm run api-types` here, and commit both files.
 
-import type { DrawerStatus, Health } from './api-types'
+import type { ApiError, DrawerStatus, DrawerView, Health } from './api-types'
 
 export type * from './api-types'
 
 export type DrawerState = DrawerStatus['state']
 
 /**
- * Sent on /api/events when the app changes the drawer, or when a request notices an
- * outside edit. The file isn't watched, so a Claude chat's edit shows on a reload.
+ * Sent on /api/events when the app changes the drawer, or when a request notices that
+ * the file was replaced (a hand edit or a restored backup). The file isn't watched, so
+ * that shows once something reads the drawer, such as a page reload.
  */
 export interface DrawerChanged {
   etag: string | null
   state: DrawerState
-  /** `app` for the app's own changes, `outside` for a Claude chat or a hand edit. */
+  /** `app` for the app's own changes, `outside` for a file replaced by hand. */
   source: 'app' | 'outside'
   /** The change log line, for the app's own changes. */
   summary: string | null
   at: string
 }
 
+/** The version, and the drawer as last read: the server doesn't check the file for this. */
 export async function getHealth(signal?: AbortSignal): Promise<Health> {
   const response = await fetch('/api/health', { signal })
   if (!response.ok) throw new Error(`The server answered ${response.status}`)
   return (await response.json()) as Health
+}
+
+/**
+ * The drawer, after the server has checked the file. When the file is missing or can't be
+ * read, the server answers 503 with the file's status, returned here as `unavailable`.
+ */
+export async function getDrawer(
+  signal?: AbortSignal,
+): Promise<{ view: DrawerView } | { unavailable: DrawerStatus }> {
+  const response = await fetch('/api/drawer', { signal })
+  if (response.status === 503) {
+    const body = (await response.json()) as ApiError
+    if (body.status) return { unavailable: body.status }
+  }
+  if (!response.ok) throw new Error(`The server answered ${response.status}`)
+  return { view: (await response.json()) as DrawerView }
 }
 
 /**

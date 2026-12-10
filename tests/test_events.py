@@ -104,7 +104,7 @@ def test_a_broken_outside_edit_is_announced_too(server):
         received = events(stream.iter_lines())
         assert next(received)[0] == "ready"
         drawer.write_text("{ not json", encoding="utf-8")  # stays broken, so it's reported
-        assert c.get("/api/health").json()["drawer"]["state"] == "unreadable"
+        assert c.get("/api/drawer").json()["status"]["state"] == "unreadable"
         name, data = next(received)
         assert (name, data["state"], data["source"]) == ("changed", "unreadable", "outside")
 
@@ -122,8 +122,9 @@ def test_an_idle_app_never_touches_the_file(server, monkeypatch):
         received = events(stream.iter_lines())
         assert next(received)[0] == "ready"
         before = server.store.snapshot.etag
-        edit_outside(server.drawer, lambda d: bin_(d, "B1").update(usage=2))  # a Claude chat
+        edit_outside(server.drawer, lambda d: bin_(d, "B1").update(usage=2))  # by hand
         time.sleep(1.2)
+        assert c.get("/api/health").status_code == 200  # Docker's health check
         assert checks == []
         assert server.store.snapshot.etag == before
         c.get("/api/drawer")  # the page is reloaded
