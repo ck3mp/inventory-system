@@ -1,7 +1,8 @@
 # inventory-system
 
 > Built with the assistance of [Claude](https://www.anthropic.com/claude), Anthropic's AI
-> model: the layout rules, and the web app in Claude Code (Claude Opus 5.5).
+> model: the layout rules, the web app in Claude Code (Claude Opus 5.5), and the review
+> and fixes in 1.1.0 (Claude Fable 5.2).
 
 Where everything is in a stacked Gridfinity drawer, and what to lift to get it.
 
