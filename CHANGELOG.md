@@ -6,6 +6,8 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-10
+
 ### Fixed
 
 - The map's top view looked like a single level, so a bin at the bottom of a deep gap
@@ -199,6 +201,7 @@ All notable changes to this project are recorded here. The format follows
   the design and iPhone requirements, testing and the phase plan. `CLAUDE.md` and
   `README.md` were rewritten to match.
 
-[Unreleased]: https://github.com/ck3mp/inventory-system/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/ck3mp/inventory-system/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/ck3mp/inventory-system/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/ck3mp/inventory-system/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/ck3mp/inventory-system/releases/tag/v0.1.0
