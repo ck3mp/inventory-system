@@ -1,0 +1,56 @@
+.region {
+  position: fixed;
+  z-index: 30;
+  left: 50%;
+  bottom: calc(var(--space-6) + var(--safe-bottom));
+  width: min(28rem, calc(100% - 2 * var(--space-4)));
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+/* Above the tab bar on the iPhone. */
+:global([data-layout='phone']) .region {
+  bottom: calc(var(--tabbar) + var(--safe-bottom) + var(--space-3));
+}
+
+.toast {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+  border-radius: var(--radius);
+  background: var(--panel);
+  box-shadow: var(--shadow-lift), inset 0 0 0 1px var(--line);
+  pointer-events: auto;
+  animation: rise var(--gentle) var(--ease);
+}
+
+.toast > svg {
+  flex: none;
+  color: var(--accent);
+}
+
+.text {
+  flex: 1;
+  font-size: var(--text-md);
+}
+
+.close {
+  flex: none;
+  width: var(--touch);
+  height: var(--touch);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--sub);
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
