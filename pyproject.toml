@@ -6,9 +6,10 @@ readme = "README.md"
 license = "MIT"
 requires-python = ">=3.12"
 authors = [{ name = "ck3mp" }]
-# The web app's dependencies.
 dependencies = [
     "fastapi>=0.166.0",
+    # The drawer document's models (inventory/layout/document.py); FastAPI uses it too.
+    "pydantic>=2.14.0",
     # Plain uvicorn: no uvloop/httptools needed for one user on a home network.
     "uvicorn>=0.56.0",
 ]
@@ -42,8 +43,6 @@ addopts = "-q"
 [tool.ruff]
 line-length = 100
 target-version = "py312"
-# Old Claude-chat helpers, kept as they are until the clean-up phase deletes them.
-extend-exclude = ["tools/claude"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "BLE", "SIM", "RUF"]

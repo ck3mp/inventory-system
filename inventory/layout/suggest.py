@@ -1,11 +1,11 @@
 """Suggest good homes for a new bin, or for moving an existing one.
 
 Usage:
-    python -m inventory.layout.suggest --size 2x2x1 --usage 2 --category U
-    python -m inventory.layout.suggest --move X4
-    python -m inventory.layout.suggest --size 4x2x1 --usage 4 --category X --top 3 --json
+    inventory suggest --size 2x2x1 --usage 2 --category U
+    inventory suggest --move X4
+    inventory suggest --size 4x2x1 --usage 4 --category X --top 3 --json
 
-It reads --file, else DRAWER_FILE, else data/drawer.json in the checkout.
+It reads --file, else the app's drawer file (see inventory.config).
 
 Every suggestion obeys the stacking rules in docs/LAYOUT_RULES.md. Two kinds of spot are
 considered:
@@ -26,7 +26,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import sys
 from dataclasses import dataclass, field
 
 from . import derive, model, validate
@@ -238,7 +237,7 @@ def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
-    ap.add_argument("--file", help="drawer.json to read (default: DRAWER_FILE, else data/)")
+    ap.add_argument("--file", required=True, help="drawer.json to read")
     ap.add_argument("--size", help="width x depth x height in grid units, e.g. 2x2x1")
     ap.add_argument("--usage", type=int, help="1 most used, 2 regular, 3 occasional, 4 rarely")
     ap.add_argument("--category", help="category letter, e.g. U")
@@ -272,7 +271,3 @@ def main(argv: list[str]) -> int:
         for n, s in enumerate(spots, 1):
             print(f"{n}. {s.describe(dr)}  [score {s.score:.1f}]")
     return 0
-
-
-if __name__ == "__main__":
-    sys.exit(main(sys.argv))

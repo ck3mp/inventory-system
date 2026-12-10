@@ -421,7 +421,7 @@ export interface components {
              * Ink
              * @description Text and outline colour
              */
-            ink?: string | null;
+            ink?: string;
         };
         /** Change */
         Change: {
@@ -510,12 +510,22 @@ export interface components {
             /** Levels */
             levels: number;
         };
-        /** Document */
+        /**
+         * Document
+         * @description drawer.json: the drawers, the bins and where each bin sits. The stacking rules,
+         *     which a schema can't express, are checked by inventory/layout/validate.py.
+         */
         Document: {
-            /** Schema Version */
-            schema_version: number;
-            /** Updated */
-            updated: string;
+            /**
+             * Schema Version
+             * @constant
+             */
+            schema_version: 1;
+            /**
+             * Updated
+             * Format: date
+             */
+            updated?: string;
             /** Drawers */
             drawers: components["schemas"]["DrawerInfo"][];
             /** Categories */
@@ -750,8 +760,11 @@ export interface components {
         };
         /** Placement */
         Placement: {
-            /** Drawer */
-            drawer?: string | null;
+            /**
+             * Drawer
+             * @description The drawer's id; the first drawer when left out
+             */
+            drawer?: string;
             /**
              * Col
              * @description Left-most column the bin covers

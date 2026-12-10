@@ -1,8 +1,7 @@
 """Load, query and save the drawer data in drawer.json.
 
-The file is data, not code, and is never committed. Its path comes from the
-DRAWER_FILE environment variable; without it, `data/drawer.json` in the
-checkout is used (the folder git ignores).
+The file is data, not code, and is never committed. Callers give its path: the app
+and the command line take it from the settings (inventory.config).
 
 Coordinates in the file are 1-based and human friendly:
   col   1..cols    left to right, looking down into the drawer from the front
@@ -12,8 +11,6 @@ Coordinates in the file are 1-based and human friendly:
 Internally this module uses 0-based x, y, z so the maths stays simple.
 A bin's `size` is width x depth x height as measured, independent of how it
 sits. `placement.rotated` turns it 90 degrees, swapping width and depth.
-
-Standard library only, so it runs anywhere (chat sandboxes, CI, the app backend).
 """
 
 from __future__ import annotations
@@ -25,16 +22,6 @@ import tempfile
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
-
-REPO_ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_PATH = REPO_ROOT / "data" / "drawer.json"
-DRAWER_FILE_ENV = "DRAWER_FILE"
-
-
-def default_path() -> Path:
-    """DRAWER_FILE if set (e.g. the NAS share mounted on a Mac), else data/drawer.json."""
-    env = os.environ.get(DRAWER_FILE_ENV, "").strip()
-    return Path(env).expanduser() if env else DEFAULT_PATH
 
 
 @dataclass
@@ -182,8 +169,8 @@ def parse_size(text: str) -> tuple[int, int, int]:
     return w, d, h
 
 
-def load(path: str | os.PathLike[str] | None = None) -> dict:
-    with open(path or default_path(), encoding="utf-8") as f:
+def load(path: str | os.PathLike[str]) -> dict:
+    with open(path, encoding="utf-8") as f:
         data: dict = json.load(f)
     return data
 
@@ -203,23 +190,17 @@ def bin_sort_key(data: dict):
 NEW_FILE_MODE = 0o644
 
 
-def save(data: dict, path: str | os.PathLike[str] | None = None, atomic: bool = False) -> None:
+def save(data: dict, path: str | os.PathLike[str]) -> None:
     """Write with stable formatting (bins in code order, 2-space indent) so diffs stay small.
 
-    atomic=True writes a temp file next to the original, flushes it to disk and renames it
-    over the original, so a reader sees the old file or the new one, never half of each.
-    The new file keeps the old one's permissions (a new file gets rw-r--r--), and the temp
-    file is removed if anything fails. This is what the app backend uses. The default is a
-    plain in-place write because some sandboxes (such as Claude's link to your Mac) are not
-    allowed to replace or delete files.
+    It writes a temp file next to the original, flushes it to disk and renames it over the
+    original, so a reader sees the old file or the new one, never half of each. The new
+    file keeps the old one's permissions (a new file gets rw-r--r--), and the temp file is
+    removed if anything fails.
     """
     data["bins"].sort(key=bin_sort_key(data))
     text = json.dumps(data, indent=2, ensure_ascii=False) + "\n"
-    path = Path(path or default_path())
-    if not atomic:
-        with open(path, "w", encoding="utf-8") as f:
-            f.write(text)
-        return
+    path = Path(path)
     try:
         mode = path.stat().st_mode & 0o777
     except FileNotFoundError:

@@ -155,13 +155,15 @@ sets the ones you're likely to change; the image sets the paths.
 ## The drawer file
 
 Everything about the drawer lives in one JSON file, `drawer.json`, checked against
-[schema/drawer.schema.json](schema/drawer.schema.json) and the rules in
+[schema/drawer.schema.json](schema/drawer.schema.json) (generated from
+[inventory/layout/document.py](inventory/layout/document.py)) and the rules in
 [docs/LAYOUT_RULES.md](docs/LAYOUT_RULES.md). It is data, not code, so it is not in this
-repository. The tools look for it in this order:
+repository. The app and the tools look for it in this order:
 
-1. `--file PATH`
+1. a path given to the tool (`inventory validate PATH`, `inventory suggest --file PATH`)
 2. the `DRAWER_FILE` environment variable
-3. `data/drawer.json` in the checkout (ignored by git)
+3. `drawer.json` in `DATA_DIR` (`/data` in the image)
+4. `data/drawer.json` in the checkout (ignored by git)
 
 To try everything without a drawer of your own, use the made-up sample:
 `DRAWER_FILE=tests/fixtures/sample-drawer.json`. Copy it somewhere first if you'll change
@@ -264,6 +266,14 @@ from it, and commit both; pytest and `npm run check` fail until they match:
 ```sh
 uv run python -m inventory.api.openapi      # writes frontend/openapi.json
 cd frontend && npm run api-types            # writes frontend/src/api-types.ts
+```
+
+The structure of `drawer.json` is described once, by the models in
+[inventory/layout/document.py](inventory/layout/document.py). After changing them,
+regenerate the JSON Schema (pytest fails until it matches), and the API files above:
+
+```sh
+uv run python -m inventory.layout.document  # writes schema/drawer.schema.json
 ```
 
 CI runs the same checks on `main` and on version tags, on the Python version in

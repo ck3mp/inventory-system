@@ -14,11 +14,10 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from ..config import Config
-from ..layout import model
+from ..config import REPO_ROOT, Config
 from .app import create_app
 
-DEFAULT_PATH = model.REPO_ROOT / "frontend" / "openapi.json"
+DEFAULT_PATH = REPO_ROOT / "frontend" / "openapi.json"
 UNVERSIONED = "see /api/health"
 
 

@@ -1302,6 +1302,7 @@
         "properties": {
           "code": {
             "type": "string",
+            "pattern": "^[A-Z][0-9]+$",
             "title": "Code"
           },
           "name": {
@@ -1320,6 +1321,7 @@
           },
           "category": {
             "type": "string",
+            "pattern": "^[A-Z]$",
             "title": "Category"
           },
           "usage": {
@@ -1340,7 +1342,8 @@
           "compartments": {
             "anyOf": [
               {
-                "type": "integer"
+                "type": "integer",
+                "minimum": 1.0
               },
               {
                 "type": "null"
@@ -1466,6 +1469,7 @@
         "properties": {
           "id": {
             "type": "string",
+            "pattern": "^[A-Z]$",
             "title": "Id",
             "description": "The letter codes start with, e.g. W"
           },
@@ -1475,18 +1479,13 @@
           },
           "fill": {
             "type": "string",
+            "pattern": "^#[0-9a-f]{6}$",
             "title": "Fill",
             "description": "Background colour, e.g. #ffd9b3"
           },
           "ink": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "type": "string",
+            "pattern": "^#[0-9a-f]{6}$",
             "title": "Ink",
             "description": "Text and outline colour"
           }
@@ -1718,10 +1717,12 @@
         "properties": {
           "schema_version": {
             "type": "integer",
+            "const": 1,
             "title": "Schema Version"
           },
           "updated": {
             "type": "string",
+            "format": "date",
             "title": "Updated"
           },
           "drawers": {
@@ -1729,6 +1730,7 @@
               "$ref": "#/components/schemas/DrawerInfo"
             },
             "type": "array",
+            "minItems": 1,
             "title": "Drawers"
           },
           "categories": {
@@ -1757,18 +1759,19 @@
         "type": "object",
         "required": [
           "schema_version",
-          "updated",
           "drawers",
           "categories",
           "usage_tiers",
           "bins"
         ],
-        "title": "Document"
+        "title": "Document",
+        "description": "drawer.json: the drawers, the bins and where each bin sits. The stacking rules,\nwhich a schema can't express, are checked by inventory/layout/validate.py."
       },
       "DrawerInfo": {
         "properties": {
           "id": {
             "type": "string",
+            "pattern": "^[a-z0-9-]+$",
             "title": "Id"
           },
           "name": {
@@ -1939,14 +1942,17 @@
         "properties": {
           "cols": {
             "type": "integer",
+            "minimum": 1.0,
             "title": "Cols"
           },
           "rows": {
             "type": "integer",
+            "minimum": 1.0,
             "title": "Rows"
           },
           "levels": {
             "type": "integer",
+            "minimum": 1.0,
             "title": "Levels"
           }
         },
@@ -2293,28 +2299,25 @@
       "Placement": {
         "properties": {
           "drawer": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Drawer"
+            "type": "string",
+            "title": "Drawer",
+            "description": "The drawer's id; the first drawer when left out"
           },
           "col": {
             "type": "integer",
+            "minimum": 1.0,
             "title": "Col",
             "description": "Left-most column the bin covers"
           },
           "row": {
             "type": "integer",
+            "minimum": 1.0,
             "title": "Row",
             "description": "Front-most row the bin covers"
           },
           "level": {
             "type": "integer",
+            "minimum": 1.0,
             "title": "Level",
             "description": "Level of the bin's base; 1 is the drawer floor"
           },
@@ -2670,6 +2673,7 @@
         "properties": {
           "tier": {
             "type": "integer",
+            "minimum": 1.0,
             "title": "Tier"
           },
           "name": {
@@ -2678,6 +2682,7 @@
           },
           "weight": {
             "type": "number",
+            "minimum": 0.0,
             "title": "Weight"
           }
         },

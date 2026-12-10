@@ -16,7 +16,8 @@ import os
 from dataclasses import dataclass
 from pathlib import Path
 
-from .layout import model
+REPO_ROOT = Path(__file__).resolve().parents[1]
+DEFAULT_DRAWER_FILE = REPO_ROOT / "data" / "drawer.json"  # ignored by git
 
 LOG_LEVELS = ("DEBUG", "INFO", "WARNING", "ERROR")
 
@@ -98,13 +99,13 @@ class Config:
         elif data_dir is not None:
             drawer_file = data_dir / "drawer.json"
         else:
-            drawer_file = model.DEFAULT_PATH
+            drawer_file = DEFAULT_DRAWER_FILE
 
         static_raw = _env("STATIC_DIR")
         if static_raw:
             static_dir: Path | None = Path(static_raw).expanduser()
         else:
-            built = model.REPO_ROOT / "frontend" / "dist"
+            built = REPO_ROOT / "frontend" / "dist"
             static_dir = built if (built / "index.html").is_file() else None
 
         log_level = (_env("LOG_LEVEL") or "INFO").upper()

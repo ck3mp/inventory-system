@@ -40,7 +40,7 @@ iPhone: web first, but the phone must work properly.
    the version it replaced and refuses stale writes using an ETag.
 5. **Invalid layouts can't be saved.** Every write is checked against the JSON schema and
    the layout rules first, and is refused with readable errors if anything fails.
-6. **Stable file format.** Save through `model.save(data, atomic=True)`: 2-space indent,
+6. **Stable file format.** Save through `model.save(data, path)`, which saves atomically: 2-space indent,
    bins in code order, UTF-8. Diffs between backups stay small and readable.
 7. **Built and shipped like smartthings-pushover.** Same tooling, Docker image, CI,
    release flow and repo rules. Differences are listed under "Delivery".
@@ -74,10 +74,11 @@ iPhone: web first, but the phone must work properly.
 - FastAPI and uvicorn, **one worker only**: the drawer is held in memory with a write lock
   and live-update subscribers.
 - Pydantic request and response models; ruff, mypy and pytest. The file's structure is
-  described once, and the JSON schema, the validator's shape check and the API's models
-  come from it or are checked against it. (Today it is written out three times: the
-  schema, a standard-library copy in `validate.check_shape` and the Pydantic models. The
-  clean-up phase fixes that.)
+  described once, by the Pydantic models in `inventory/layout/document.py`. The
+  validator checks a file's shape with them, the API's OpenAPI description (and so the
+  frontend's types) uses them, and `schema/drawer.schema.json` is generated from them
+  (`python -m inventory.layout.document`). pytest fails if the schema file is out of
+  date, and checks that the models and the schema agree on broken files.
 - The command line, `inventory` (`serve [--reload]`, `validate`, `suggest`,
   `--healthcheck`, `--version`), reads the same settings as the app, so `inventory
   validate` in the container checks the live file. Its tools only read the drawer.
@@ -397,8 +398,8 @@ Each phase is a branch and a PR. CI doesn't run on PRs, so the local checks are 
 | 1 | Tooling | Done: uv project, `inventory` package, lint cleanup, sample fixture, `DRAWER_FILE`, docs |
 | 2 | Pipeline | Done: minimal API (`/api/health`, `/api/drawer`) and placeholder page, `inventory` command line, Dockerfile, compose files, CI, Dependabot, release 0.1.0, deployed to the NAS with the live file switched over |
 | 3 | Rules library | Done: `ops.py`, `derive.py` and the fixes listed below, each with tests |
-| 4 | API | This PR: file store (checked on requests that read or change the drawer, never polled; `/api/health` doesn't touch it), live updates for the app's own changes, ETags, backups, change log, every endpoint, API tests, generated TypeScript types. Also the change of direction: a standalone app for organising the drawer, changed only through its API, with no print pack |
-| 5 | Clean-up | Remove what's left of the Claude-chat era (see "Clean-up" below) |
+| 4 | API | Done: file store (checked on requests that read or change the drawer, never polled; `/api/health` doesn't touch it), live updates for the app's own changes, ETags, backups, change log, every endpoint, API tests, generated TypeScript types. Also the change of direction: a standalone app for organising the drawer, changed only through its API, with no print pack |
+| 5 | Clean-up | This PR: remove what's left of the Claude-chat era (see "Clean-up" below) |
 | 6 | Design and shell | Mock-up approved, design tokens, desktop and iPhone layouts, manifest and icons, dark mode |
 | 7 | Read features | F1, F2, F3 (read-only), F4, F5. Release 0.2.0 |
 | 8 | Edit and improve | F3 editing, F6, F7, F8, F9 (Improve), F10 |
@@ -407,30 +408,32 @@ Each phase is a branch and a PR. CI doesn't run on PRs, so the local checks are 
 ### Clean-up
 
 The first version was built for Claude chats that edited `drawer.json` directly and
-produced a printed pack. The app replaces both, so phase 5 removes what was there for them:
+produced a printed pack. The app replaces both, so phase 5 removed what was there for
+them:
 
 - `tools/` (the claude.ai sheet and the print canvas), with its ruff exclusion and its
   line in `.dockerignore`.
 - The local-only reference renders in `docs/reference/print/` and their `.gitignore`
-  line. They show the real drawer and only ever guided the print pack; the approved
+  line. They showed the real drawer and only ever guided the print pack; the approved
   mock-up is the visual reference from phase 6.
 - The `edit` command line (`inventory edit` and `python -m inventory.layout.edit`).
   Changes go through the app or its API. `validate` and `suggest` stay, as read-only
-  tools.
-- `model.save`'s in-place mode, kept for chat sandboxes: with `edit` gone, only the app
-  saves, and it always saves atomically.
-- The standard-library-only rule: what's left of it in comments and docstrings
-  (`pyproject.toml`, `inventory/__init__.py`, `inventory/layout/`), and the promise that
-  `python3 -m inventory.layout.<tool>` runs from a plain checkout.
-- Three descriptions of the file's structure (`schema/drawer.schema.json`,
-  `validate.check_shape` and the API's Pydantic models) become one, with the others
-  generated from it or checked against it.
-- Anything else found along the way that only made sense for chats or printing.
+  tools, run as `inventory validate` and `inventory suggest`.
+- `model.save`'s in-place mode, kept for chat sandboxes. Only the app saves now, always
+  atomically.
+- The standard-library-only rule and the promise that `python3 -m
+  inventory.layout.<tool>` runs from a plain checkout. With it went `model`'s own lookup
+  of the drawer file (`DRAWER_FILE`, else `data/drawer.json`): the settings in
+  `inventory.config` are the one place that decides.
+- Three descriptions of the file's structure (`schema/drawer.schema.json`, a
+  hand-written copy in `validate.check_shape` and the API's Pydantic models) became one:
+  the models in `inventory/layout/document.py`, with the schema generated from them.
+  Pydantic is now a direct dependency.
 
 Problems found in the rules library, all fixed in phase 3:
 - `edit.py` reported errors by exiting (`SystemExit`). `ops.py` raises typed errors
   instead: `NotFound`, `Blocked` (with the bins to lift, in order), `Invalid` (with the
-  issues) and `EditError` for bad input. `edit.py` is now a thin command line over it.
+  issues) and `EditError` for bad input. (`edit.py` was later removed in phase 5.)
 - `validate.check` could crash on a hand-edited file (e.g. `size` given as a string). It
   now checks the file's shape first, with a standard-library mirror of the schema, and
   never raises.

@@ -5,8 +5,6 @@
 
 # Inventory data lives on the NAS (/data) and on the owner's Mac, never in git.
 data/
-# Old reference renders of the real drawer; local only, deleted in the clean-up phase.
-docs/reference/print/
 
 # Python / tooling
 __pycache__/

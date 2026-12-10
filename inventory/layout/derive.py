@@ -18,8 +18,6 @@ and levels as in drawer.json:
 
 It works on any document that passes validate.check_shape, including one that breaks the
 drawer rules, so the app can still draw a drawer whose file needs fixing.
-
-Standard library only.
 """
 
 from __future__ import annotations

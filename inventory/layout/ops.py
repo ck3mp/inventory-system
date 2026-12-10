@@ -1,8 +1,8 @@
 """Changes to the drawer document: add, edit, move, unplace, delete and renumber bins.
 
 Each function takes the document and returns a Change holding a changed copy; the
-original is never touched. Nothing is saved here: the command line saves the copy with
-model.save, and the app through its file store.
+original is never touched. Nothing is saved here: the app's file store saves the copy
+(inventory/api/store.py).
 
 Every result is checked with validate.check before it is returned. When a change can't
 be made, an EditError says why in plain English:
@@ -15,20 +15,19 @@ be made, an EditError says why in plain English:
 
 A file that already breaks the rules can still be edited, so a bad hand edit can be put
 right; the result just has to be valid.
-
-Standard library only.
 """
 
 from __future__ import annotations
 
 import copy
 import datetime as dt
+import re
 from dataclasses import dataclass, field
 from typing import cast
 
-from . import derive, model, validate
+from . import derive, document, model, validate
 
-# What the app's bin panel and `edit set` may change (spec F3). Where a bin sits changes
+# What the app's bin panel may change (spec F3). Where a bin sits changes
 # with move_bin; its code changes with renumber or a change of category.
 EDITABLE = (
     "name",
@@ -119,7 +118,7 @@ def add_bin(
     category = cast(str, _clean(data, "category", category))
     if code is None:
         code = next_code(data, category)
-    elif not (isinstance(code, str) and validate.CODE_RE.match(code)):
+    elif not (isinstance(code, str) and re.match(document.CODE_PATTERN, code)):
         raise EditError(f"{code!r} isn't a code like {category}12.")
     if code in _bins(data):
         raise EditError(f"{code} already exists.")

@@ -54,7 +54,7 @@ def bin_(data, code):
 
 
 def edit_outside(path, change):
-    """A change made outside the app: load the file, change it, save it in place. The file's
+    """A change made outside the app: load the file, change it and save it. The file's
     time is moved on a second, because two quick writes can share a timestamp on Linux,
     and the app notices changes by size and time."""
     data = model.load(path)
